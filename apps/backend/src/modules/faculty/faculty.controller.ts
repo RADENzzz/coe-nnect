@@ -18,6 +18,7 @@ import { UpdateFacultyDto } from './dto/update-faculty.dto';
 import { CreateQualificationDto } from './dto/create-qualification.dto';
 import { UpdateQualificationDto } from './dto/update-qualification.dto';
 import { BulkDeleteQualificationsDto } from './dto/bulk-delete-qualifications.dto';
+import { BulkAddQualificationsDto } from './dto/bulk-add-qualifications.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -124,6 +125,20 @@ export class FacultyController {
         req.profile,
       ),
     };
+  }
+
+  @Roles('college_dean', 'college_secretary', 'department_head')
+  @Post(':id/qualifications/bulk-add')
+  @Auditable({
+    action: 'faculty.qualification.bulk_add',
+    source: 'Faculty',
+  })
+  async bulkAddQualifications(
+    @Param('id') id: string,
+    @Body() dto: BulkAddQualificationsDto,
+    @Req() req: any,
+  ) {
+    return { data: await this.faculty.addQualifications(id, dto, req.profile) };
   }
 
   @Roles('college_dean', 'college_secretary', 'department_head')
