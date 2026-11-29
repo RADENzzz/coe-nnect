@@ -385,6 +385,7 @@ export class ProspectusService {
 
     const oldSubject = found.subject;
     found.subjectId = newSubject.subjectId;
+    found.subject = newSubject;
     const saved = await this.repo.save(found);
 
     // Deactivate the old placeholder — but only if no other prospectus
