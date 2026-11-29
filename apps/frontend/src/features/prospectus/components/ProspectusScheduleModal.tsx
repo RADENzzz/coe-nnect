@@ -9,6 +9,7 @@ import {
   DURATION_PRESETS_MINUTES,
   MEETING_PATTERN_LIMITS,
   buildMeetingPatternPatch,
+  normalizeMeetingPatternDraft,
   validateMeetingPattern,
   type MeetingPatternDraft,
   type MeetingPatternPatch,
@@ -52,23 +53,36 @@ export default function ProspectusScheduleModal({
   const [saving, setSaving] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
 
+  const hasLecture = Number(entry?.subject?.lectureUnits ?? 0) > 0;
+  const hasLab = Number(entry?.subject?.labUnits ?? 0) > 0;
+  const entryId = entry?.prospectusId;
+  const lectureSessionsPerWeek = entry?.lectureSessionsPerWeek;
+  const lectureMinutesPerSession = entry?.lectureMinutesPerSession;
+  const labSessionsPerWeek = entry?.labSessionsPerWeek;
+  const labMinutesPerSession = entry?.labMinutesPerSession;
+
   useEffect(() => {
-    if (!open || !entry) return;
-    setDraft({
-      lectureSessionsPerWeek: entry.lectureSessionsPerWeek ?? 1,
-      lectureMinutesPerSession: entry.lectureMinutesPerSession ?? 60,
-      labSessionsPerWeek: entry.labSessionsPerWeek ?? 1,
-      labMinutesPerSession: entry.labMinutesPerSession ?? 180,
-    });
+    if (!open || !entryId) return;
+    setDraft(normalizeMeetingPatternDraft(
+      {
+        lectureSessionsPerWeek,
+        lectureMinutesPerSession,
+        labSessionsPerWeek,
+        labMinutesPerSession,
+      },
+      { lecture: hasLecture, lab: hasLab },
+    ));
     setSaving(false);
     setShowErrors(false);
   }, [
     open,
-    entry?.prospectusId,
-    entry?.lectureSessionsPerWeek,
-    entry?.lectureMinutesPerSession,
-    entry?.labSessionsPerWeek,
-    entry?.labMinutesPerSession,
+    entryId,
+    lectureSessionsPerWeek,
+    lectureMinutesPerSession,
+    labSessionsPerWeek,
+    labMinutesPerSession,
+    hasLecture,
+    hasLab,
   ]);
 
   if (!entry) return null;
@@ -77,8 +91,6 @@ export default function ProspectusScheduleModal({
   const errorFor = (field: MeetingField) =>
     showErrors ? errors.find((message) => message.startsWith(ERROR_PREFIX[field])) : undefined;
 
-  const hasLecture = Number(entry.subject?.lectureUnits ?? 0) > 0;
-  const hasLab = Number(entry.subject?.labUnits ?? 0) > 0;
   const noPattern = !hasLecture && !hasLab;
   const lecHours = hasLecture
     ? (Number(draft.lectureSessionsPerWeek ?? 1) *

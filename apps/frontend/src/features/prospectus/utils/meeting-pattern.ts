@@ -27,6 +27,36 @@ const DEFAULT_LECTURE_MINUTES = 60;
 const DEFAULT_LAB_SESSIONS = 1;
 const DEFAULT_LAB_MINUTES = 180;
 
+export interface MeetingPatternVisibility {
+  lecture: boolean;
+  lab: boolean;
+}
+
+/**
+ * Reset counterpart fields whose controls are not rendered. Stored zeros are
+ * meaningful elsewhere, but here they would fail hidden validation and make
+ * Save permanently unavailable with no visible explanation.
+ */
+export function normalizeMeetingPatternDraft(
+  draft: MeetingPatternDraft,
+  visible: MeetingPatternVisibility,
+): MeetingPatternDraft {
+  return {
+    lectureSessionsPerWeek: visible.lecture
+      ? draft.lectureSessionsPerWeek ?? DEFAULT_LECTURE_SESSIONS
+      : DEFAULT_LECTURE_SESSIONS,
+    lectureMinutesPerSession: visible.lecture
+      ? draft.lectureMinutesPerSession ?? DEFAULT_LECTURE_MINUTES
+      : DEFAULT_LECTURE_MINUTES,
+    labSessionsPerWeek: visible.lab
+      ? draft.labSessionsPerWeek ?? DEFAULT_LAB_SESSIONS
+      : DEFAULT_LAB_SESSIONS,
+    labMinutesPerSession: visible.lab
+      ? draft.labMinutesPerSession ?? DEFAULT_LAB_MINUTES
+      : DEFAULT_LAB_MINUTES,
+  };
+}
+
 function inRange(value: number | null | undefined, min: number, max: number): boolean {
   const number = Number(value);
   return Number.isFinite(number) && number >= min && number <= max;

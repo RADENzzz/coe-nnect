@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   DURATION_PRESETS_MINUTES,
   buildMeetingPatternPatch,
+  normalizeMeetingPatternDraft,
   validateMeetingPattern,
   type MeetingPatternDraft,
 } from './meeting-pattern.ts';
@@ -66,4 +67,42 @@ test('keeps valid minutes and drops unrelated draft keys from the patch', () => 
     'lectureMinutesPerSession',
     'lectureSessionsPerWeek',
   ]);
+});
+
+test('normalizes hidden stored zeros so they cannot block saving', () => {
+  const lectureOnly = normalizeMeetingPatternDraft(
+    {
+      lectureSessionsPerWeek: 2,
+      lectureMinutesPerSession: 90,
+      labSessionsPerWeek: 0,
+      labMinutesPerSession: 0,
+    },
+    { lecture: true, lab: false },
+  );
+  assert.deepEqual(lectureOnly, {
+    lectureSessionsPerWeek: 2,
+    lectureMinutesPerSession: 90,
+    labSessionsPerWeek: 1,
+    labMinutesPerSession: 180,
+  });
+  assert.deepEqual(validateMeetingPattern(lectureOnly), []);
+  assert.deepEqual(buildMeetingPatternPatch(lectureOnly), lectureOnly);
+
+  const labOnly = normalizeMeetingPatternDraft(
+    {
+      lectureSessionsPerWeek: 0,
+      lectureMinutesPerSession: 0,
+      labSessionsPerWeek: 2,
+      labMinutesPerSession: 120,
+    },
+    { lecture: false, lab: true },
+  );
+  assert.deepEqual(labOnly, {
+    lectureSessionsPerWeek: 1,
+    lectureMinutesPerSession: 60,
+    labSessionsPerWeek: 2,
+    labMinutesPerSession: 120,
+  });
+  assert.deepEqual(validateMeetingPattern(labOnly), []);
+  assert.deepEqual(buildMeetingPatternPatch(labOnly), labOnly);
 });
