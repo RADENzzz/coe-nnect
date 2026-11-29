@@ -67,3 +67,15 @@ test('status banner renders GIF media in four positions', () => {
   assert.match(mediaSource, /onError/);
   assert.match(mediaSource, /gifFailed/);
 });
+
+test('status GIF renderer sizes outside companions for side placements', () => {
+  const mediaSource = readFileSync(
+    new URL('../../features/auth/components/SystemStatusGif.tsx', import.meta.url),
+    'utf8',
+  );
+
+  assert.match(mediaSource, /outside\?: boolean/);
+  assert.match(mediaSource, /max-h-\[65vh\] lg:w-72 xl:w-96/);
+  assert.match(mediaSource, /max-h-40 lg:w-40 xl:w-48/);
+  assert.match(mediaSource, /gifFailed/);
+});

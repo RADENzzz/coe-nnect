@@ -6,6 +6,7 @@ interface SystemStatusGifProps {
   title: string;
   position: GifPosition;
   compact?: boolean;
+  outside?: boolean;
 }
 
 /**
@@ -17,6 +18,7 @@ export default function SystemStatusGif({
   title,
   position,
   compact = false,
+  outside = false,
 }: SystemStatusGifProps) {
   const [gifFailed, setGifFailed] = useState(false);
 
@@ -27,13 +29,17 @@ export default function SystemStatusGif({
   if (!url || gifFailed) return null;
 
   const side = position === 'left' || position === 'right';
-  const sizing = side
+  const sizing = outside
     ? compact
-      ? 'max-h-20 max-w-full lg:w-20 lg:shrink-0'
-      : 'max-h-32 max-w-full lg:w-28 lg:shrink-0 xl:w-36'
-    : compact
-      ? 'mx-auto max-h-24 w-auto max-w-full'
-      : 'mx-auto max-h-44 w-auto max-w-full';
+      ? 'max-h-40 lg:w-40 xl:w-48'
+      : 'max-h-[65vh] lg:w-72 xl:w-96'
+    : side
+      ? compact
+        ? 'max-h-20 max-w-full lg:w-20 lg:shrink-0'
+        : 'max-h-32 max-w-full lg:w-28 lg:shrink-0 xl:w-36'
+      : compact
+        ? 'mx-auto max-h-24 w-auto max-w-full'
+        : 'mx-auto max-h-44 w-auto max-w-full';
 
   return (
     <img
