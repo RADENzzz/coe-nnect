@@ -2,6 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 
+@property --status-gif-rim-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
 /* ============================================
    Theme tokens
    Light is the default; `.dark` on <html> flips
@@ -1335,6 +1341,45 @@ html.theme-transition .app-shell > div > main {
     animation: ping-slow 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
   }
 
+  /* Thin travelling rim for the outside status GIF. The mask keeps the
+     highlight on the border only, so it reads as a light effect, not a card. */
+  @keyframes status-gif-rim {
+    to {
+      --status-gif-rim-angle: 360deg;
+    }
+  }
+
+  .status-gif-rim {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .status-gif-rim::after {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    border-radius: inherit;
+    padding: 2px;
+    background: conic-gradient(
+      from var(--status-gif-rim-angle),
+      transparent 0deg,
+      transparent 18deg,
+      currentColor 58deg,
+      transparent 100deg,
+      transparent 360deg
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+    animation: status-gif-rim 2.6s linear infinite;
+  }
+
   /* Status-banner title effects. All use compositor-friendly properties or
      text-shadow, and every one is disabled under reduced motion below. */
   @keyframes title-fade {
@@ -1471,6 +1516,7 @@ html.theme-transition .app-shell > div > main {
     .animate-title-float,
     .animate-title-pop,
     .animate-title-glow,
+    .status-gif-rim::after,
     .bbcode-highlight,
     .bbcode-glow,
     .bbcode-float,
