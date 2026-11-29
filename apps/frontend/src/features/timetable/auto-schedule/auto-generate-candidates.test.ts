@@ -105,3 +105,19 @@ test('generate options dialog uses accessible count radios and a non-generating 
   assert.doesNotMatch(dialog, /\balert\(|\bconfirm\(|\bprompt\(/);
   assert.doesNotMatch(dialog, /useState[^\n]*(success|failure)/i);
 });
+
+test('generation guidance states typical ranges and chooser reports measured time', () => {
+  const dialog = read(
+    'apps/frontend/src/features/timetable/auto-schedule/AutoGenerateOptionsDialog.tsx',
+  );
+  assert.match(dialog, /usually 1–2 min/);
+  assert.match(dialog, /usually 2–3 min/);
+  assert.match(dialog, /usually 3–4 min/);
+  assert.match(dialog, /More options take longer/);
+
+  const chooser = read(
+    'apps/frontend/src/features/timetable/auto-schedule/AutoScheduleCandidateChooser.tsx',
+  );
+  assert.match(chooser, /options generated in/);
+  assert.match(chooser, /generationElapsedMs/);
+});

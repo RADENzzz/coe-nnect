@@ -1,4 +1,5 @@
 import Icon from '../../../components/ui/Icon';
+import { ProgressWords, PROGRESS_WORDS } from '../../../components/ui/ProgressWords';
 
 export function extractApiError(err: any): {
   title: string;
@@ -98,6 +99,14 @@ export function hintsForMessage(message: string): string[] {
 // Auto-generate progress
 // ═══════════════════════════════════════════════════════════════════
 
+/** Measured elapsed time only — never a prediction. */
+export function formatElapsed(ms: number): string {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  return minutes > 0 ? `${minutes}m ${rest}s` : `${rest}s`;
+}
+
 export function getGenerationProgressMessage(elapsedMs: number): {
   label: string;
   progress: number;
@@ -179,13 +188,20 @@ export default function AutoGenerateButton({
       )}
       {isGenerating && (
         <>
-          <span
-            className="w-3.5 h-3.5 border-2 border-primary/40 border-t-primary rounded-full animate-spin relative z-10 shrink-0"
-            aria-hidden
+          <ProgressWords
+            words={isServerSide ? [label] : PROGRESS_WORDS.generation}
+            active={isGenerating}
+            className="relative z-10 min-w-0 truncate text-xs"
           />
-          <span className="relative z-10 tabular-nums truncate min-w-0">
-            {label}
-          </span>
+          {!isServerSide && (
+            <span
+              role="timer"
+              aria-live="off"
+              className="relative z-10 tabular-nums text-xs opacity-70 shrink-0"
+            >
+              {formatElapsed(elapsedMs)}
+            </span>
+          )}
           <span className="relative z-10 tabular-nums text-xs opacity-70 shrink-0">
             {progress}%
           </span>

@@ -358,7 +358,8 @@ export default function TimetablePage({ readOnly = false }: Props) {
 
   useEffect(() => {
     if (!autoGenerating) {
-      setGenerationElapsedMs(0);
+      // Keep the measured duration while the generated options are open.
+      if (!autoCandidates) setGenerationElapsedMs(0);
       return;
     }
     const startedAt = Date.now();
@@ -367,7 +368,7 @@ export default function TimetablePage({ readOnly = false }: Props) {
       setGenerationElapsedMs(Date.now() - startedAt);
     }, 500);
     return () => clearInterval(interval);
-  }, [autoGenerating]);
+  }, [autoGenerating, autoCandidates]);
 
   const { data: prospectus = [] } = useQuery({
     queryKey: ['prospectus-all'],
@@ -2958,6 +2959,7 @@ export default function TimetablePage({ readOnly = false }: Props) {
             candidates={autoCandidates}
             currentEntries={currentScheduleSnapshot}
             currentAutoDraftCount={autoDraftCount}
+            generationElapsedMs={generationElapsedMs}
             scopeLabel={
               activeTerm
                 ? `${activeTerm.termName} — AY ${activeTerm.schoolYear}`

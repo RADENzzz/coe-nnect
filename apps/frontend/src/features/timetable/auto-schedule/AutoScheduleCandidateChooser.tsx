@@ -11,11 +11,13 @@ import TimetableGrid from '../components/TimetableGrid';
 import type { ScheduleEntry } from '../types';
 import { colorForSubject } from '../utils/color.util';
 import { DAY_MAP } from '../utils/time.util';
+import { formatElapsed } from './auto-generate.utils';
 
 export interface AutoScheduleCandidateChooserProps {
   candidates: AutoGenerateCandidate[];
   currentEntries: ScheduleEntry[];
   currentAutoDraftCount: number;
+  generationElapsedMs: number;
   scopeLabel?: string;
   onUseCandidate: (candidate: AutoGenerateCandidate) => void | Promise<void>;
   onClose: () => void;
@@ -111,6 +113,7 @@ export default function AutoScheduleCandidateChooser({
   candidates,
   currentEntries,
   currentAutoDraftCount,
+  generationElapsedMs,
   scopeLabel,
   onUseCandidate,
   onClose,
@@ -160,7 +163,14 @@ export default function AutoScheduleCandidateChooser({
       setConfirmOpen(true);
       return;
     }
-    void onUseCandidate(selectedCandidate);
+    setUsingCandidate(true);
+    void (async () => {
+      try {
+        await onUseCandidate(selectedCandidate);
+      } finally {
+        setUsingCandidate(false);
+      }
+    })();
   }, [currentAutoDraftCount, onUseCandidate, selectedCandidate]);
 
   const handleConfirmUse = useCallback(async () => {
@@ -190,6 +200,9 @@ export default function AutoScheduleCandidateChooser({
             {scopeLabel && (
               <p className="text-xs text-on-surface-variant mt-0.5">{scopeLabel}</p>
             )}
+            <p className="text-xs text-on-surface-variant mt-1 tabular-nums">
+              {`${candidates.length} options generated in ${formatElapsed(generationElapsedMs)}`}
+            </p>
             <p className="text-xs text-on-surface-variant mt-1">
               Review options before applying. The live schedule does not change until you use a selected option.
             </p>
