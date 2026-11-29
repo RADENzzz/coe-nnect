@@ -22,39 +22,20 @@ test('prospectus page renders one Sessions/wk column after Units', () => {
   assert.match(page, /cardVariant: 'mono'/);
 });
 
-test('prospectus page owns the two-field save mutation', () => {
-  const start = page.indexOf('const updateSessionsMutation');
-  const end = page.indexOf('// ── Bulk action');
-  assert.ok(start >= 0 && end > start);
-  const mutation = page.slice(start, end);
-
-  assert.match(mutation, /updateProspectus\(id, patch\)/);
-  assert.match(
-    mutation,
-    /feedback\.success\('Sessions per week updated\.'\)/,
-  );
-  assert.match(
-    mutation,
-    /feedback\.error\(\s*extractApiError\(err, 'Failed to update sessions per week'\),?\s*\)/,
-  );
-  assert.match(mutation, /invalidateAfterProspectusChange\(\)/);
-  assert.match(page, /mutateAsync\(\{ id, patch \}\)/);
-  assert.match(page, /onSaveSessions=/);
+test('prospectus page no longer owns the two-field save mutation', () => {
+  assert.doesNotMatch(page, /updateSessionsMutation/);
+  assert.doesNotMatch(page, /onSaveSessions=/);
+  assert.match(page, /updateScheduleMutation\.mutateAsync\(\{ id, patch \}\)/);
+  assert.match(page, /<ProspectusScheduleModal/);
 });
 
-test('detail panel edits a local draft and never calls the API', () => {
-  assert.match(panel, /onSaveSessions\?:/);
-  assert.match(panel, /SESSION_LIMITS/);
-  assert.match(panel, /useState<SessionsPerWeekPatch>/);
-  assert.match(
-    panel,
-    /entry\.prospectusId,\s*entry\.lectureSessionsPerWeek,\s*entry\.labSessionsPerWeek/,
-  );
-  assert.match(panel, /buildSessionsPerWeekPatch\(draft\)/);
-  assert.match(panel, /await onSaveSessions\(entry\.prospectusId/);
-  assert.match(panel, /disabled=\{!dirty \|\| saving \|\| !onSaveSessions\}/);
-  assert.match(panel, /Save changes/);
-  assert.match(panel, /\{canWrite && \(/);
-  assert.match(panel, /disabled=\{!canWrite/);
+test('detail panel has no local meeting editor but keeps the focused action', () => {
+  assert.doesNotMatch(panel, /onSaveSessions/);
+  assert.doesNotMatch(panel, /SESSION_LIMITS/);
+  assert.doesNotMatch(panel, /useState<SessionsPerWeekPatch>/);
+  assert.doesNotMatch(panel, /buildSessionsPerWeekPatch\(draft\)/);
+  assert.doesNotMatch(panel, /Save changes/);
+  assert.match(panel, /Edit schedule/);
+  assert.match(panel, /disabled=\{!onEditSchedule\}/);
   assert.doesNotMatch(panel, /updateProspectus\(/);
 });

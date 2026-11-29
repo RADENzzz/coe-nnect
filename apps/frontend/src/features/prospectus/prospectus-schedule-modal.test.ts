@@ -9,6 +9,9 @@ test('detail drawer exposes a prominent Edit schedule button', () => {
   const panel = read('apps/frontend/src/features/prospectus/components/ProspectusDetailPanel.tsx');
   assert.match(panel, /onEditSchedule\?: \(\) => void/);
   assert.match(panel, /Edit schedule/);
+  assert.doesNotMatch(panel, /type Tab/);
+  assert.doesNotMatch(panel, /ScheduleTab/);
+  assert.doesNotMatch(panel, /onSaveSessions/);
 });
 
 test('page mounts the focused modal and invalidates prospectus-all', () => {
@@ -24,4 +27,19 @@ test('page mounts the focused modal and invalidates prospectus-all', () => {
   assert.match(modal, /minuteOptions\(/);
   assert.match(modal, /Exact minutes/);
   assert.match(modal, /buildMeetingPatternPatch\(draft, original\)/);
+  assert.match(modal, /formatDurationLabel\(minutes\)/);
+  assert.doesNotMatch(modal, /\{minutes\} min/);
+});
+
+test('entry modal uses placement and review only', () => {
+  const form = read('apps/frontend/src/features/prospectus/components/ProspectusFormModal.tsx');
+  assert.doesNotMatch(form, /const isWizard = !editing/);
+  assert.doesNotMatch(form, /label: 'Schedule'/);
+  assert.doesNotMatch(form, /function ScheduleStep/);
+  assert.doesNotMatch(form, /Meeting Pattern/);
+  assert.doesNotMatch(form, /lectureMinutesPerSession/);
+  assert.doesNotMatch(form, /labMinutesPerSession/);
+  assert.match(form, /label: 'Placement'/);
+  assert.match(form, /label: 'Review'/);
+  assert.match(form, /renderStep\(stepIdx\)/);
 });

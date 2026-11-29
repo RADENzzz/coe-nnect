@@ -1,13 +1,26 @@
-import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   fetchFacultyQualifications,
-  addFacultyQualification,
   removeFacultyQualification,
   removeFacultyQualificationsBulk,
   type FacultyQualification,
 } from '../../../api/faculty-qualifications.api';
-import { fetchSubjects, type SubjectRecord } from '../../../api/subjects.api';
+import { fetchSubjects } from '../../../api/subjects.api';
+import { fetchProspectus } from '../../../api/prospectus.api';
+import { useSemesterTypes } from '../../../hooks/use-semester-types';
+import {
+  buildQualificationSubjectViews,
+  getQualificationFilterOptions,
+  qualificationSubjectMatches,
+  type QualificationFilters,
+  type QualificationMapping,
+} from '../utils/qualification-subjects';
+import {
+  addFacultyQualificationsBulkChunked,
+  BulkAddChunkError,
+  mergeBulkAddResult,
+} from '../utils/add-qualifications-bulk';
 import type { FacultyRecord } from '../../../api/faculty.api';
 import Icon from '../../../components/ui/Icon';
 import { useFeedback } from '../../../components/ui/FeedbackToast';
@@ -25,21 +38,44 @@ interface Props {
   faculty: FacultyRecord | null;
 }
 
+const EMPTY_FILTERS: QualificationFilters = {
+  programId: '',
+  yearLevel: '',
+  semester: '',
+};
+
+function formatMapping(
+  mapping: QualificationMapping,
+  isElective: boolean,
+): string {
+  const parts: string[] = [];
+  if (mapping.programLabel) parts.push(mapping.programLabel);
+  else if (isElective) parts.push('Elective');
+  if (mapping.yearLevel != null) parts.push(`Y${mapping.yearLevel}`);
+  if (mapping.semester) parts.push(mapping.semester);
+  return parts.join(' · ') || 'Not mapped';
+}
+
 export default function QualificationsModal({ open, onClose, faculty }: Props) {
   const qc = useQueryClient();
   const feedback = useFeedback();
-  const [selectedSubjectId, setSelectedSubjectId] = useState('');
+  const [filters, setFilters] = useState<QualificationFilters>(EMPTY_FILTERS);
+  const [search, setSearch] = useState('');
+  const [selectedSubjectIds, setSelectedSubjectIds] = useState<Set<string>>(
+    new Set(),
+  );
   const [removeTarget, setRemoveTarget] = useState<FacultyQualification | null>(
     null,
   );
-  const [search, setSearch] = useState('');
-  const [dropdownOpen, setDropdownOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
 
+  const { activeTypes, labelFor } = useSemesterTypes();
+
   useEffect(() => {
+    setFilters(EMPTY_FILTERS);
+    setSearch('');
+    setSelectedSubjectIds(new Set());
     setSelectedKeys(new Set());
     setBulkConfirmOpen(false);
     setRemoveTarget(null);
@@ -62,46 +98,79 @@ export default function QualificationsModal({ open, onClose, faculty }: Props) {
     enabled: open,
   });
 
-  const invalidateQuals = () => {
-    qc.invalidateQueries({ queryKey: qualsKey });
+  const { data: prospectus = [] } = useQuery({
+    queryKey: ['prospectus', 'all'],
+    queryFn: fetchProspectus,
+    enabled: open,
+  });
+
+  const invalidateRelated = useCallback(() => {
     qc.invalidateQueries({ queryKey: ['faculty-status-summary'] });
     qc.invalidateQueries({ queryKey: ['faculty'] });
-  };
+  }, [qc]);
 
-  // ── add (optimistic) ──
-  const addMutation = useMutation({
-    mutationFn: (subjectId: string) =>
-      addFacultyQualification(faculty!.facultyId, subjectId),
-    onMutate: async (subjectId) => {
+  // ── bulk add (optimistic) ──
+  const bulkAddMutation = useMutation({
+    mutationFn: (subjectIds: string[]) =>
+      addFacultyQualificationsBulkChunked(faculty!.facultyId, subjectIds),
+    onMutate: async (subjectIds) => {
       await qc.cancelQueries({ queryKey: qualsKey });
-      const previous = qc.getQueryData<FacultyQualification[]>(qualsKey);
-      const subject = subjects.find(
-        (s) => String(s.subjectId) === String(subjectId),
-      );
-      const tempId = `temp-${Date.now()}`;
-      const temp = {
-        qualId: tempId,
-        facultyId: faculty!.facultyId,
-        subjectId,
-        subject,
-      } as FacultyQualification;
-      qc.setQueryData<FacultyQualification[]>(qualsKey, (old) => [
-        ...(old ?? []),
-        temp,
+      const previous = qc.getQueryData<FacultyQualification[]>(qualsKey) ?? [];
+      const tempIds = new Set<string>();
+      const temps = subjectIds.map((subjectId, index) => {
+        const qualId = `temp-${Date.now()}-${index}`;
+        tempIds.add(qualId);
+        const view = views.find(
+          (item) => String(item.subject.subjectId) === String(subjectId),
+        );
+        return {
+          qualId,
+          facultyId: faculty!.facultyId,
+          subjectId: String(subjectId),
+          sourceSystem: null,
+          subject: view?.subject,
+        } as FacultyQualification;
+      });
+      qc.setQueryData<FacultyQualification[]>(qualsKey, [
+        ...previous,
+        ...temps,
       ]);
-      return { previous, tempId };
+      return { previous, tempIds };
     },
-    onSuccess: (real, _v, ctx) => {
+    onSuccess: (result, _subjectIds, ctx) => {
       qc.setQueryData<FacultyQualification[]>(qualsKey, (old) =>
-        (old ?? []).map((q) => (q.qualId === ctx?.tempId ? real : q)),
+        mergeBulkAddResult(old ?? [], ctx?.tempIds ?? new Set(), result.qualifications),
       );
-      qc.invalidateQueries({ queryKey: ['faculty-status-summary'] });
-      qc.invalidateQueries({ queryKey: ['faculty'] });
-      feedback.success('Qualification added.');
+      qc.invalidateQueries({ queryKey: qualsKey });
+      invalidateRelated();
+      setSelectedSubjectIds(new Set());
+      feedback.success(
+        result.added
+          ? `${result.added} qualifications added.`
+          : 'No new qualifications to add.',
+      );
     },
-    onError: (err, _v, ctx) => {
-      if (ctx?.previous) qc.setQueryData(qualsKey, ctx.previous);
-      feedback.failed(extractApiError(err, 'Failed to add'));
+    onError: (err, _subjectIds, ctx) => {
+      if (ctx) qc.setQueryData(qualsKey, ctx.previous ?? []);
+      const partial = err instanceof BulkAddChunkError ? err.partial : null;
+      if (partial && partial.qualifications.length > 0) {
+        qc.setQueryData<FacultyQualification[]>(qualsKey, (old) =>
+          mergeBulkAddResult(
+            old ?? [],
+            ctx?.tempIds ?? new Set(),
+            partial.qualifications,
+          ),
+        );
+        qc.invalidateQueries({ queryKey: qualsKey });
+        invalidateRelated();
+      }
+      const reason = err instanceof BulkAddChunkError ? err.cause : err;
+      const message = extractApiError(reason, 'Failed to add qualifications');
+      feedback.failed(
+        partial && partial.added > 0
+          ? `${message} ${partial.added} qualification${partial.added === 1 ? '' : 's'} were saved before the failure.`
+          : message,
+      );
     },
   });
 
@@ -118,12 +187,11 @@ export default function QualificationsModal({ open, onClose, faculty }: Props) {
       return { previous };
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['faculty-status-summary'] });
-      qc.invalidateQueries({ queryKey: ['faculty'] });
+      invalidateRelated();
       setRemoveTarget(null);
       feedback.success('Qualification removed.');
     },
-    onError: (err, _v, ctx) => {
+    onError: (err, _qualId, ctx) => {
       if (ctx?.previous) qc.setQueryData(qualsKey, ctx.previous);
       feedback.failed(extractApiError(err, 'Failed to remove'));
     },
@@ -143,51 +211,110 @@ export default function QualificationsModal({ open, onClose, faculty }: Props) {
       return { previous };
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['faculty-status-summary'] });
-      qc.invalidateQueries({ queryKey: ['faculty'] });
+      invalidateRelated();
       setSelectedKeys(new Set());
       setBulkConfirmOpen(false);
       feedback.success('Qualifications removed.');
     },
-    onError: (err, _v, ctx) => {
+    onError: (err, _qualIds, ctx) => {
       if (ctx?.previous) qc.setQueryData(qualsKey, ctx.previous);
       setBulkConfirmOpen(false);
       feedback.failed(extractApiError(err, 'Failed to remove'));
     },
   });
 
+  const views = useMemo(
+    () => buildQualificationSubjectViews(subjects, prospectus),
+    [subjects, prospectus],
+  );
+  const filterOptions = useMemo(
+    () => getQualificationFilterOptions(views),
+    [views],
+  );
+  const qualifiedSubjectIds = useMemo(
+    () => new Set(quals.map((q) => String(q.subjectId))),
+    [quals],
+  );
+
+  const termOptions = useMemo(() => {
+    const codes = new Set([
+      ...activeTypes.map((type) => type.code),
+      ...filterOptions.semesters,
+    ]);
+    return [...codes];
+  }, [activeTypes, filterOptions.semesters]);
+
+  const availableViews = useMemo(
+    () =>
+      views.filter(
+        (view) => !qualifiedSubjectIds.has(String(view.subject.subjectId)),
+      ),
+    [views, qualifiedSubjectIds],
+  );
+
+  const displayedViews = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    if (!query) return availableViews;
+    return availableViews.filter(
+      (view) =>
+        view.subject.subjectCode.toLowerCase().includes(query) ||
+        view.subject.title.toLowerCase().includes(query),
+    );
+  }, [availableViews, search]);
+
+  const matchingViews = useMemo(
+    () =>
+      displayedViews.filter((view) =>
+        qualificationSubjectMatches(view, filters, qualifiedSubjectIds),
+      ),
+    [displayedViews, filters, qualifiedSubjectIds],
+  );
+  const matchingSubjectIds = useMemo(
+    () => matchingViews.map((view) => String(view.subject.subjectId)),
+    [matchingViews],
+  );
+  const notMappedCount = displayedViews.filter(
+    (view) => view.mappings.length === 0,
+  ).length;
+
+  const allMatchingSelected =
+    matchingSubjectIds.length > 0 &&
+    matchingSubjectIds.every((id) => selectedSubjectIds.has(id));
+
   useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(e.target as Node)
-      ) {
-        setDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
+    setSelectedSubjectIds((prev) => {
+      const valid = new Set(
+        availableViews.map((view) => String(view.subject.subjectId)),
+      );
+      const next = new Set([...prev].filter((id) => valid.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [availableViews]);
+
+  const toggleSelectedSubject = useCallback((subjectId: string) => {
+    setSelectedSubjectIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(subjectId)) next.delete(subjectId);
+      else next.add(subjectId);
+      return next;
+    });
   }, []);
 
-  const availableSubjects = useMemo(() => {
-    const existingIds = new Set(quals.map((q) => String(q.subjectId)));
-    return subjects.filter(
-      (s) =>
-        !s.isPlaceholder &&
-        !existingIds.has(String(s.subjectId)) &&
-        s.isActive,
-    );
-  }, [subjects, quals]);
+  const toggleAllMatching = useCallback(() => {
+    setSelectedSubjectIds((prev) => {
+      const next = new Set(prev);
+      for (const id of matchingSubjectIds) {
+        if (allMatchingSelected) next.delete(id);
+        else next.add(id);
+      }
+      return next;
+    });
+  }, [allMatchingSelected, matchingSubjectIds]);
 
-  const filteredSubjects = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return availableSubjects;
-    return availableSubjects.filter(
-      (s) =>
-        s.subjectCode.toLowerCase().includes(q) ||
-        s.title.toLowerCase().includes(q),
-    );
-  }, [availableSubjects, search]);
+  const clearFilters = useCallback(() => {
+    setFilters(EMPTY_FILTERS);
+    setSearch('');
+  }, []);
 
   const sortedQuals = useMemo(
     () =>
@@ -287,16 +414,6 @@ export default function QualificationsModal({ open, onClose, faculty }: Props) {
     },
   ];
 
-  const handleAdd = () => {
-    if (!selectedSubjectId) return;
-    const id = selectedSubjectId;
-    // Clear the input *before* the mutation so the row appears instantly.
-    setSelectedSubjectId('');
-    setSearch('');
-    setDropdownOpen(false);
-    addMutation.mutate(id);
-  };
-
   return (
     <>
       <Modal
@@ -306,7 +423,7 @@ export default function QualificationsModal({ open, onClose, faculty }: Props) {
         description={
           faculty ? `${faculty.lastName}, ${faculty.firstName}` : undefined
         }
-        size="lg"
+        size="xl"
         footer={
           <button
             type="button"
@@ -341,155 +458,259 @@ export default function QualificationsModal({ open, onClose, faculty }: Props) {
             </div>
           </div>
 
-          {/* Add new — searchable dropdown */}
-          <div className="flex flex-col sm:flex-row sm:items-end gap-3">
-            <div className="flex-1 relative" ref={dropdownRef}>
-              <label className="block text-xs font-semibold text-slate-500 mb-1.5 uppercase tracking-wider">
-                Add Subject
-              </label>
-              <div className="relative">
-                <Icon
-                  name="search"
-                  size={16}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
-                />
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
-                    setDropdownOpen(true);
-                  }}
-                  onFocus={() => setDropdownOpen(true)}
-                  placeholder="Search by code or title…"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-9 pr-8 py-2.5 text-sm focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/10"
-                />
-                {search && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Left pane — catalog-first picker */}
+            <section className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <h3 className="text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                    Available subjects
+                  </h3>
+                  <span className="text-[10px] font-bold px-2 py-0.5 bg-primary/10 text-primary rounded-full">
+                    {displayedViews.length}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="text-xs font-semibold text-primary hover:underline"
+                >
+                  Clear filters
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="sm:col-span-2 relative">
+                  <Icon
+                    name="search"
+                    size={16}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+                  />
+                  <input
+                    type="text"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Search by code or title"
+                    aria-label="Search subjects"
+                    className="w-full bg-white border border-slate-200 rounded-lg pl-9 pr-3 py-2 text-sm focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/10"
+                  />
+                </div>
+                <select
+                  value={filters.programId}
+                  onChange={(e) =>
+                    setFilters((prev) => ({ ...prev, programId: e.target.value }))
+                  }
+                  aria-label="Program filter"
+                  className="bg-white border border-slate-200 rounded-lg px-2 py-2 text-xs focus:outline-none focus:border-primary"
+                >
+                  <option value="">Any program</option>
+                  {filterOptions.programs.map((program) => (
+                    <option key={program.id} value={program.id}>
+                      {program.label}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={filters.yearLevel}
+                  onChange={(e) =>
+                    setFilters((prev) => ({ ...prev, yearLevel: e.target.value }))
+                  }
+                  aria-label="Year level filter"
+                  className="bg-white border border-slate-200 rounded-lg px-2 py-2 text-xs focus:outline-none focus:border-primary"
+                >
+                  <option value="">Any year</option>
+                  {filterOptions.years.map((year) => (
+                    <option key={year} value={String(year)}>
+                      Year {year}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={filters.semester}
+                  onChange={(e) =>
+                    setFilters((prev) => ({ ...prev, semester: e.target.value }))
+                  }
+                  aria-label="Term filter"
+                  className="bg-white border border-slate-200 rounded-lg px-2 py-2 text-xs focus:outline-none focus:border-primary sm:col-span-2"
+                >
+                  <option value="">Any term</option>
+                  {termOptions.map((code) => (
+                    <option key={code} value={code}>
+                      {labelFor(code)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                <span>
+                  {matchingViews.length} matching · {notMappedCount} not mapped
+                </span>
+                {matchingSubjectIds.length > 0 && (
+                  <label className="flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={allMatchingSelected}
+                      onChange={toggleAllMatching}
+                      aria-label="Select all matching subjects"
+                      className="accent-primary"
+                    />
+                    Select matching
+                  </label>
+                )}
+              </div>
+
+              <div className="max-h-72 overflow-y-auto rounded-lg border border-slate-200 bg-white divide-y divide-slate-100">
+                {displayedViews.length === 0 ? (
+                  <p className="px-3 py-4 text-xs text-slate-500 text-center">
+                    No available subjects match this search.
+                  </p>
+                ) : (
+                  displayedViews.map((view) => {
+                    const subjectId = String(view.subject.subjectId);
+                    return (
+                      <label
+                        key={subjectId}
+                        className="flex items-start gap-2 px-3 py-2 cursor-pointer hover:bg-primary/5"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selectedSubjectIds.has(subjectId)}
+                          onChange={() => toggleSelectedSubject(subjectId)}
+                          aria-label={`Select ${view.subject.subjectCode}`}
+                          className="mt-0.5 accent-primary"
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center gap-2">
+                            <span className="font-mono text-xs font-bold text-primary shrink-0">
+                              {view.subject.subjectCode}
+                            </span>
+                            <span className="text-sm text-slate-800 truncate">
+                              {view.subject.title}
+                            </span>
+                          </span>
+                          <span className="mt-1 flex flex-wrap gap-1">
+                            {view.mappings.length === 0 ? (
+                              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">
+                                Not mapped
+                              </span>
+                            ) : (
+                              view.mappings.slice(0, 3).map((mapping, index) => (
+                                <span
+                                  key={`${subjectId}-${index}`}
+                                  className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-primary/10 text-primary"
+                                >
+                                  {formatMapping(
+                                    mapping,
+                                    view.subject.isElective,
+                                  )}
+                                </span>
+                              ))
+                            )}
+                          </span>
+                        </span>
+                        <span className="text-[10px] text-slate-400 shrink-0">
+                          {Number(view.subject.lectureUnits)}L +{' '}
+                          {Number(view.subject.labUnits)}Lab
+                        </span>
+                      </label>
+                    );
+                  })
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    bulkAddMutation.mutate([...selectedSubjectIds])
+                  }
+                  disabled={
+                    selectedSubjectIds.size === 0 || bulkAddMutation.isPending
+                  }
+                  className="px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Add selected ({selectedSubjectIds.size})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => bulkAddMutation.mutate(matchingSubjectIds)}
+                  disabled={
+                    matchingSubjectIds.length === 0 || bulkAddMutation.isPending
+                  }
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-primary text-on-primary text-xs font-semibold hover:opacity-90 transition active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
+                >
+                  <Icon name="add" size={15} />
+                  Add all matching ({matchingSubjectIds.length})
+                </button>
+              </div>
+            </section>
+
+            {/* Right pane — current qualifications */}
+            <section className="rounded-xl border border-slate-200 bg-white p-3 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <h3 className="text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                    Qualified subjects
+                  </h3>
+                  <span className="text-[10px] font-bold px-2 py-0.5 bg-primary/10 text-primary rounded-full">
+                    {quals.length}
+                  </span>
+                </div>
+                {quals.length > 0 && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setSearch('');
-                      setSelectedSubjectId('');
-                    }}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    onClick={toggleSelectAll}
+                    className="text-xs font-semibold text-primary hover:underline"
                   >
-                    <Icon name="close" size={16} />
+                    {allSelected ? 'Clear selection' : 'Select all'}
                   </button>
                 )}
               </div>
 
-              {dropdownOpen && (
-                <div className="absolute z-20 mt-1 w-full bg-white border border-slate-200 rounded-lg shadow-lg max-h-64 overflow-y-auto">
-                  {filteredSubjects.length === 0 ? (
-                    <div className="px-3 py-4 text-xs text-slate-500 text-center">
-                      {availableSubjects.length === 0
-                        ? 'All subjects already qualified.'
-                        : 'No subjects match your search.'}
-                    </div>
-                  ) : (
-                    filteredSubjects.slice(0, 50).map((s) => (
-                      <button
-                        key={s.subjectId}
-                        type="button"
-                        onClick={() => {
-                          setSelectedSubjectId(s.subjectId);
-                          setSearch(`[${s.subjectCode}] ${s.title}`);
-                          setDropdownOpen(false);
-                        }}
-                        className="w-full text-left px-3 py-2 hover:bg-primary/5 transition border-b border-slate-100 last:border-0"
-                      >
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs font-bold text-primary">
-                            {s.subjectCode}
-                          </span>
-                          <span className="text-sm text-slate-800 truncate">
-                            {s.title}
-                          </span>
-                        </div>
-                        <div className="text-[10px] text-slate-400 mt-0.5">
-                          {Number(s.lectureUnits)}L + {Number(s.labUnits)}Lab
-                          units
-                        </div>
-                      </button>
-                    ))
-                  )}
+              {selectedCount > 0 && (
+                <div className="flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2">
+                  <p className="text-xs font-semibold text-red-800">
+                    {selectedCount} selected
+                  </p>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedKeys(new Set())}
+                      className="px-2.5 py-1.5 text-xs font-semibold text-slate-600 rounded-md hover:bg-white transition active:scale-[0.98]"
+                    >
+                      Clear
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBulkConfirmOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-red-600 text-white rounded-md hover:bg-red-700 transition active:scale-[0.98]"
+                    >
+                      <Icon name="delete" size={14} />
+                      Remove selected ({selectedCount})
+                    </button>
+                  </div>
                 </div>
               )}
-            </div>
-            <button
-              type="button"
-              onClick={handleAdd}
-              disabled={!selectedSubjectId}
-              className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary text-on-primary text-sm font-semibold hover:opacity-90 transition active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
-            >
-              <Icon name="add" size={16} />
-              Add
-            </button>
+
+              <ResponsiveTable
+                columns={columns}
+                rows={sortedQuals}
+                rowKey={(q) => q.qualId}
+                rowTitle={(q) => q.subject?.subjectCode ?? 'Qualification'}
+                rowSubtitle={(q) => q.subject?.title ?? ''}
+                isLoading={isLoading}
+                hasSourceRows={quals.length > 0}
+                emptyMessage="No qualifications yet. Add subjects from the left pane to restrict this faculty to specific subjects."
+                noMatchMessage="No qualifications match your filters."
+                getActions={getActions}
+                selectable
+                selectedKeys={selectedKeys}
+                onSelectionChange={setSelectedKeys}
+                onRowClick={(q) => toggleRow(String(q.qualId))}
+              />
+            </section>
           </div>
-
-          {/* List header + selection controls */}
-          {quals.length > 0 && (
-            <div className="flex items-center justify-between gap-3 flex-wrap">
-              <div className="flex items-center gap-2">
-                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                  Qualified Subjects
-                </p>
-                <span className="text-[10px] font-bold px-2 py-0.5 bg-primary/10 text-primary rounded-full">
-                  {quals.length}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={toggleSelectAll}
-                className="text-xs font-semibold text-primary hover:underline"
-              >
-                {allSelected ? 'Clear selection' : 'Select all'}
-              </button>
-            </div>
-          )}
-
-          {/* Batch action bar */}
-          {selectedCount > 0 && (
-            <div className="flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2">
-              <p className="text-xs font-semibold text-red-800">
-                {selectedCount} selected
-              </p>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setSelectedKeys(new Set())}
-                  className="px-2.5 py-1.5 text-xs font-semibold text-slate-600 rounded-md hover:bg-white transition active:scale-[0.98]"
-                >
-                  Clear
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setBulkConfirmOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-red-600 text-white rounded-md hover:bg-red-700 transition active:scale-[0.98]"
-                >
-                  <Icon name="delete" size={14} />
-                  Delete selected
-                </button>
-              </div>
-            </div>
-          )}
-
-          <ResponsiveTable
-            columns={columns}
-            rows={sortedQuals}
-            rowKey={(q) => q.qualId}
-            rowTitle={(q) => q.subject?.subjectCode ?? 'Qualification'}
-            rowSubtitle={(q) => q.subject?.title ?? ''}
-            isLoading={isLoading}
-            hasSourceRows={quals.length > 0}
-            emptyMessage="No qualifications yet. Add one above to restrict this faculty to specific subjects."
-            noMatchMessage="No qualifications match your filters."
-            getActions={getActions}
-            selectable
-            selectedKeys={selectedKeys}
-            onSelectionChange={setSelectedKeys}
-            onRowClick={(q) => toggleRow(String(q.qualId))}
-          />
         </div>
       </Modal>
 
@@ -513,8 +734,6 @@ export default function QualificationsModal({ open, onClose, faculty }: Props) {
               onClick={() => {
                 if (!removeTarget) return;
                 const id = removeTarget.qualId;
-                // Optimistic removal in onMutate deletes the row instantly;
-                // close the confirm dialog immediately for zero perceived latency.
                 setRemoveTarget(null);
                 removeMutation.mutate(id);
               }}
@@ -529,13 +748,22 @@ export default function QualificationsModal({ open, onClose, faculty }: Props) {
           Remove <strong>"{removeTarget?.subject?.subjectCode}"</strong> from
           this faculty's qualifications? This cannot be undone.
         </p>
+        {quals.length <= 1 && (
+          <p className="mt-3 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            <Icon name="warning" size={14} className="shrink-0 mt-0.5" />
+            <span>
+              Removing every qualification means rule F-5 is no longer enforced
+              for this faculty member — they can be scheduled for any subject.
+            </span>
+          </p>
+        )}
       </Modal>
 
       {/* Batch remove confirmation */}
       <Modal
         open={bulkConfirmOpen}
         onClose={() => setBulkConfirmOpen(false)}
-        title="Delete qualifications?"
+        title="Remove qualifications?"
         size="sm"
         footer={
           <>
@@ -556,7 +784,7 @@ export default function QualificationsModal({ open, onClose, faculty }: Props) {
               disabled={selectedCount === 0}
               className="px-4 py-2 text-sm font-semibold bg-red-600 text-white hover:bg-red-700 transition disabled:opacity-50 rounded-lg flex items-center gap-2 active:scale-[0.98]"
             >
-              Delete {selectedCount}
+              Remove {selectedCount}
             </button>
           </>
         }

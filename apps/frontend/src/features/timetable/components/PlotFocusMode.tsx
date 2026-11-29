@@ -28,6 +28,7 @@ import {
   type ExternalPlotDragPayload,
   type ScheduleEntry,
 } from '../types';
+import type { TimetableWorkloadCounts } from '../utils/timetable-workload';
 
 const DAY_ABBR_TO_FULL: Record<string, string> = {
   MON: 'Monday',
@@ -232,6 +233,7 @@ interface Props {
   }>;
   /** Configured scheduling-setting fallback for invalid legacy prospectus minutes. */
   durationFallback?: PlotDurationFallback;
+  workloadSummary?: TimetableWorkloadCounts | null;
 }
 
 /**
@@ -259,6 +261,7 @@ export default function PlotFocusMode({
   departments,
   existingCounts,
   durationFallback,
+  workloadSummary,
 }: Props) {
   const qc = useQueryClient();
   const [search, setSearch] = useState('');
@@ -655,6 +658,15 @@ export default function PlotFocusMode({
             >
               <span className="h-3 w-3 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
               Checking conflicts…
+            </span>
+          )}
+          {workloadSummary && (
+            <span className="text-[11px] font-semibold text-on-surface-variant">
+              Workload:{' '}
+              <span className="text-red-700">{workloadSummary.over}</span> over ·{' '}
+              <span className="text-amber-700">{workloadSummary.under}</span> under ·{' '}
+              <span className="text-emerald-700">{workloadSummary.onTrack}</span> on track ·{' '}
+              <span className="text-slate-500">{workloadSummary.noLoad}</span> no load
             </span>
           )}
           <span

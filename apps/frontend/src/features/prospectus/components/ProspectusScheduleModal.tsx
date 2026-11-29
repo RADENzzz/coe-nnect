@@ -8,6 +8,7 @@ import {
   DURATION_PRESETS_MINUTES,
   MEETING_PATTERN_LIMITS,
   buildMeetingPatternPatch,
+  formatDurationLabel,
   minuteOptions,
   normalizeMeetingPatternDraft,
   validateMeetingPattern,
@@ -401,7 +402,7 @@ function DurationPicker({
                 : 'bg-surface-container-lowest text-on-surface border-outline-variant hover:bg-surface-container-high'
             }`}
           >
-            {minutes} min
+            {formatDurationLabel(minutes)}
           </button>
         ))}
       </div>
@@ -417,7 +418,7 @@ function DurationPicker({
           {!hasCurrent && <option value="">Select minutes</option>}
           {selectOptions.map((minutes) => (
             <option key={minutes} value={minutes}>
-              {minutes} min
+              {formatDurationLabel(minutes)}
             </option>
           ))}
         </select>

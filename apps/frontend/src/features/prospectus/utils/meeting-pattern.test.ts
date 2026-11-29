@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   DURATION_PRESETS_MINUTES,
   buildMeetingPatternPatch,
+  formatDurationLabel,
   minuteOptions,
   normalizeMeetingPatternDraft,
   validateMeetingPattern,
@@ -16,6 +17,17 @@ test('accepts 60/90/120/150/180 minute presets', () => {
       labSessionsPerWeek: 1, labMinutesPerSession: 180,
     }), []);
   }
+});
+
+test('formats duration labels with hours and exact minutes', () => {
+  assert.equal(formatDurationLabel(30), '30m (30 min)');
+  assert.equal(formatDurationLabel(60), '1h (60 min)');
+  assert.equal(formatDurationLabel(90), '1h 30m (90 min)');
+  assert.equal(formatDurationLabel(120), '2h (120 min)');
+  assert.equal(formatDurationLabel(150), '2h 30m (150 min)');
+  assert.equal(formatDurationLabel(180), '3h (180 min)');
+  assert.equal(formatDurationLabel(240), '4h (240 min)');
+  assert.equal(formatDurationLabel(300), '5h (300 min)');
 });
 
 test('rejects non-30-minute values and out-of-range sessions', () => {
