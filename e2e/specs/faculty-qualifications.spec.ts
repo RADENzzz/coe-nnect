@@ -33,7 +33,7 @@ test('dean adds all matching prospectus subjects and removes one', async ({
   const availablePane = modal
     .locator('section')
     .filter({
-      has: modal.getByRole('heading', {
+      has: page.getByRole('heading', {
         name: 'Available subjects',
         exact: true,
       }),
@@ -42,7 +42,7 @@ test('dean adds all matching prospectus subjects and removes one', async ({
   const qualifiedPane = modal
     .locator('section')
     .filter({
-      has: modal.getByRole('heading', {
+      has: page.getByRole('heading', {
         name: 'Qualified subjects',
         exact: true,
       }),

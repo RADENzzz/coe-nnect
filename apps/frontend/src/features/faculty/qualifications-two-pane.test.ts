@@ -40,6 +40,32 @@ test('qualification modal wires the catalog-first two-pane picker', () => {
   }
 });
 
+test('qualification E2E pane filters stay relative to each section', () => {
+  const e2eSource = readFileSync(
+    new URL(
+      '../../../../../e2e/specs/faculty-qualifications.spec.ts',
+      import.meta.url,
+    ),
+    'utf8',
+  );
+
+  assert.match(
+    e2eSource,
+    /has: page\.getByRole\('heading', \{\s*name: 'Available subjects'/,
+    'available pane filter must be section-relative',
+  );
+  assert.match(
+    e2eSource,
+    /has: page\.getByRole\('heading', \{\s*name: 'Qualified subjects'/,
+    'qualified pane filter must be section-relative',
+  );
+  assert.equal(
+    e2eSource.includes('has: modal.getByRole('),
+    false,
+    'dialog-scoped has selector cannot find a heading inside a section',
+  );
+});
+
 test('old single-add dropdown and browser dialogs are gone', () => {
   for (const token of [
     'Add Subject',
