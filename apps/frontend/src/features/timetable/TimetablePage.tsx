@@ -103,7 +103,7 @@ import {
   DEFAULT_PLOT_DURATION_FALLBACK,
   type PlotDurationFallback,
 } from '../plot-subject/plot-subject-duration';
-import { fetchSettings } from '../../api/system-config.api';
+import { fetchDesignations, fetchSettings } from '../../api/system-config.api';
 import VersionHistoryDrawer from './components/VersionHistoryDrawer';
 import VersionViewBanner from './components/VersionViewBanner';
 import VersionCompareModal from './components/VersionCompareModal';
@@ -131,6 +131,10 @@ import {
   visibleUnresolvedElectives,
 } from './timetable-scope';
 import { DAY_MAP } from './utils/time.util';
+import {
+  summarizeTimetableWorkload,
+  type TimetableWorkloadSummary,
+} from './utils/timetable-workload';
 import { versionEntryToEntry } from './utils/version-entry.mapper';
 
 /** Normalize the drawer's published/history/live chip selection for the API. */
@@ -263,6 +267,7 @@ export default function TimetablePage({ readOnly = false }: Props) {
   const [editEntryId, setEditEntryId] = useState<string | null>(null);
   const [stackOpen, setStackOpen] = useState<ScheduleEntry[] | null>(null);
   const [coveragePanelOpen, setCoveragePanelOpen] = useState(false);
+  const [workloadPanelOpen, setWorkloadPanelOpen] = useState(false);
 
   const isDepartmentHead = profile?.role === 'department_head';
   const myDeptId = profile?.dept_id ? String(profile.dept_id) : '';
@@ -628,6 +633,30 @@ export default function TimetablePage({ readOnly = false }: Props) {
     enabled: !!user,
     staleTime: 5 * 60 * 1000,
   });
+
+  const { data: designations = [] } = useQuery({
+    queryKey: ['designations'],
+    queryFn: fetchDesignations,
+    enabled: !!user,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const workloadScopeFaculty = useMemo(
+    () =>
+      scopeDeptId
+        ? faculty.filter((f) => String(f.deptId ?? '') === scopeDeptId)
+        : faculty,
+    [faculty, scopeDeptId],
+  );
+
+  const workloadSummary = useMemo<TimetableWorkloadSummary | null>(() => {
+    if (!activeTerm || !schedules || activeVersion) return null;
+    return summarizeTimetableWorkload(
+      workloadScopeFaculty,
+      schedules ?? [],
+      designations,
+    );
+  }, [activeTerm, activeVersion, schedules, designations, workloadScopeFaculty]);
 
   const { data: rooms = [] } = useQuery({
     queryKey: ['rooms'],

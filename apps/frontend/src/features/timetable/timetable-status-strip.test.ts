@@ -54,3 +54,22 @@ test('workload panel keeps detail out of the grid', () => {
     assert.ok(panelSource.includes(token), `missing ${token}`);
   }
 });
+
+test('timetable page computes scoped workload from designations', () => {
+  const pageSource = readFileSync(
+    new URL('./TimetablePage.tsx', import.meta.url),
+    'utf8',
+  );
+
+  for (const token of [
+    'fetchDesignations',
+    'summarizeTimetableWorkload',
+    'const workloadSummary',
+    '!activeVersion',
+    '!activeTerm',
+    'schedules',
+    'scopeDeptId',
+  ]) {
+    assert.ok(pageSource.includes(token), `missing ${token}`);
+  }
+});
