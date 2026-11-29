@@ -38,15 +38,32 @@ test('sheet and dialog scrims defer blur to the glass theme', () => {
   }
 });
 
-test('status banner renders GIF media and configured title animation', () => {
+test('status banner renders GIF media in four positions', () => {
   const source = readFileSync(
     new URL('../../features/auth/components/SystemStatusBanner.tsx', import.meta.url),
+    'utf8',
+  );
+  const mediaSource = readFileSync(
+    new URL('../../features/auth/components/SystemStatusGif.tsx', import.meta.url),
     'utf8',
   );
 
   assert.match(source, /SEVERITY_THEMES/);
   assert.match(source, /TITLE_ANIMATION_CLASSES/);
   assert.match(source, /gifUrl/);
-  assert.match(source, /<img/);
+  assert.match(source, /SystemStatusGif/);
   assert.match(source, /titleAnimation/);
+  assert.match(source, /gifPosition/);
+  assert.match(source, /gifPosition === 'top'/);
+  assert.match(source, /gifPosition === 'bottom'/);
+  assert.match(source, /gifPosition === 'left'/);
+  assert.match(source, /gifPosition === 'right'/);
+  assert.match(source, /flex-col/);
+  assert.match(source, /lg:flex-row/);
+  assert.match(source, /lg:flex-row-reverse/);
+  assert.match(source, /max-h-\[45vh\] overflow-y-auto/);
+  assert.match(source, /lg:w-28 xl:w-36/);
+  assert.match(source, /max-h-32 max-w-full/);
+  assert.match(mediaSource, /onError/);
+  assert.match(mediaSource, /gifFailed/);
 });
