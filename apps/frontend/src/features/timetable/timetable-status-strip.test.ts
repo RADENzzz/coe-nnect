@@ -107,3 +107,73 @@ test('timetable page replaces banners with compact status strip', () => {
     assert.equal(pageSource.includes(token), false, `still contains ${token}`);
   }
 });
+
+test('focus plotting shows a compact workload line', () => {
+  const focusSource = readFileSync(
+    new URL('./components/PlotFocusMode.tsx', import.meta.url),
+    'utf8',
+  );
+  const pageSource = readFileSync(
+    new URL('./TimetablePage.tsx', import.meta.url),
+    'utf8',
+  );
+
+  for (const token of [
+    'TimetableWorkloadCounts',
+    'workloadSummary?: TimetableWorkloadCounts | null',
+    'Workload:',
+    'on track',
+  ]) {
+    assert.ok(focusSource.includes(token), `missing focus token ${token}`);
+  }
+
+  assert.ok(
+    pageSource.includes('workloadSummary={workloadSummary}'),
+    'missing focus workload prop',
+  );
+});
+
+test('workload counts are color coded and no-load faculty are visible', () => {
+  const stripSource = readFileSync(
+    new URL('./components/TimetableStatusStrip.tsx', import.meta.url),
+    'utf8',
+  );
+  const panelSource = readFileSync(
+    new URL('./components/WorkloadPanel.tsx', import.meta.url),
+    'utf8',
+  );
+  const focusSource = readFileSync(
+    new URL('./components/PlotFocusMode.tsx', import.meta.url),
+    'utf8',
+  );
+
+  const cases = [
+    [
+      'strip',
+      stripSource,
+      ['text-red-700', 'text-amber-700', 'text-emerald-700', 'text-slate-500'],
+    ],
+    [
+      'panel',
+      panelSource,
+      ['bg-red-500', 'bg-amber-500', 'bg-emerald-500', 'bg-slate-400', 'idleFaculty'],
+    ],
+    [
+      'focus',
+      focusSource,
+      [
+        'text-red-700',
+        'text-amber-700',
+        'text-emerald-700',
+        'text-slate-500',
+        'no load',
+      ],
+    ],
+  ] as const;
+
+  for (const [label, source, tokens] of cases) {
+    for (const token of tokens) {
+      assert.ok(source.includes(token), `missing ${label} token ${token}`);
+    }
+  }
+});

@@ -48,11 +48,13 @@ export default function WorkloadPanel({
       ? '/dean/reports/workload'
       : '/reports/workload';
 
+  const idleFaculty = summary.rows.filter((row) => row.status === 'idle');
+
   const stats = [
-    { label: 'Over', value: summary.over, dot: 'bg-red-500' },
-    { label: 'Under', value: summary.under, dot: 'bg-amber-500' },
-    { label: 'On track', value: summary.onTrack, dot: 'bg-emerald-500' },
-    { label: 'No load', value: summary.noLoad, dot: 'bg-slate-400' },
+    { label: 'Over', value: summary.over, dot: 'bg-red-500', color: 'text-red-700' },
+    { label: 'Under', value: summary.under, dot: 'bg-amber-500', color: 'text-amber-700' },
+    { label: 'On track', value: summary.onTrack, dot: 'bg-emerald-500', color: 'text-emerald-700' },
+    { label: 'No load', value: summary.noLoad, dot: 'bg-slate-400', color: 'text-slate-500' },
   ];
 
   return createPortal(
@@ -96,7 +98,7 @@ export default function WorkloadPanel({
                   <span className={`h-1.5 w-1.5 rounded-full ${stat.dot}`} aria-hidden />
                   {stat.label}
                 </span>
-                <span className="text-sm font-bold tabular-nums text-on-surface">
+                <span className={`text-sm font-bold tabular-nums ${stat.color}`}>
                   {stat.value}
                 </span>
               </div>
@@ -119,6 +121,29 @@ export default function WorkloadPanel({
                     </span>
                     <span className="shrink-0 text-[11px] text-on-surface-variant">
                       {STATUS_LABEL[row.status]}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {idleFaculty.length > 0 && (
+            <section className="mt-5">
+              <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                No load
+              </h3>
+              <ul className="mt-2 divide-y divide-outline-variant">
+                {idleFaculty.slice(0, 2).map((row) => (
+                  <li
+                    key={row.facultyId}
+                    className="flex items-center justify-between gap-2 py-2"
+                  >
+                    <span className="min-w-0 truncate text-xs font-semibold text-on-surface">
+                      {row.lastName}, {row.firstName}
+                    </span>
+                    <span className="shrink-0 text-[11px] text-slate-500">
+                      No load
                     </span>
                   </li>
                 ))}

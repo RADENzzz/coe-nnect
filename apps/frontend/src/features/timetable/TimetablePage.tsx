@@ -2565,6 +2565,7 @@ export default function TimetablePage({ readOnly = false }: Props) {
             departments={plotDepartmentOptions}
             existingCounts={plotExistingCounts}
             durationFallback={plotDurationFallback}
+            workloadSummary={workloadSummary}
           />
         )}
 

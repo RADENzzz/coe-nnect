@@ -48,13 +48,10 @@ export default function TimetableStatusStrip({
           <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />
           <span className="tabular-nums">
             Workload:{' '}
-            <strong className="font-bold text-on-surface">{workload.over}</strong>{' '}
-            over · <strong className="font-bold text-on-surface">{workload.under}</strong>{' '}
-            under ·{' '}
-            <strong className="font-bold text-on-surface">{workload.onTrack}</strong>{' '}
-            on track ·{' '}
-            <strong className="font-bold text-on-surface">{workload.noLoad}</strong>{' '}
-            no load
+            <strong className="font-bold text-red-700">{workload.over}</strong> over ·{' '}
+            <strong className="font-bold text-amber-700">{workload.under}</strong> under ·{' '}
+            <strong className="font-bold text-emerald-700">{workload.onTrack}</strong> on track ·{' '}
+            <strong className="font-bold text-slate-500">{workload.noLoad}</strong> no load
           </span>
         </button>
       )}
