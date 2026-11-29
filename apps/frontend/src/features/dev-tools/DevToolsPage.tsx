@@ -4,6 +4,7 @@ import {
   useEffect,
   useRef,
   type ChangeEvent,
+  type ReactNode,
 } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -38,12 +39,15 @@ import {
   STATUS_GIF_MAX_BYTES,
 } from '../../api/system-status-media.util';
 import {
+  GIF_POSITION_OPTIONS,
   SEVERITY_OPTIONS,
   SEVERITY_THEMES,
   TITLE_ANIMATION_CLASSES,
   TITLE_ANIMATION_OPTIONS,
+  type GifPosition,
   type TitleAnimation,
 } from '../../lib/system-status-presentation';
+import SystemStatusGif from '../auth/components/SystemStatusGif';
 import { useOnlineUsers } from '../../hooks/use-online-users';
 import { formatLastSeen } from '../../lib/utils/format.util';
 import {
@@ -1276,6 +1280,7 @@ function SystemStatusCard() {
   const [message, setMessage] = useState('');
   const [gifUrl, setGifUrl] = useState<string | null>(null);
   const [titleAnimation, setTitleAnimation] = useState<TitleAnimation>('none');
+  const [gifPosition, setGifPosition] = useState<GifPosition>('top');
   const [gifUploading, setGifUploading] = useState(false);
   const [previewAsUser, setPreviewAsUser] = useState(() =>
     isMaintenancePreviewEnabled(),
@@ -1292,6 +1297,7 @@ function SystemStatusCard() {
     setMessage(data.message ?? '');
     setGifUrl(data.gifUrl);
     setTitleAnimation(data.titleAnimation);
+    setGifPosition(data.gifPosition);
   }, [data?.updatedAt]);
 
   async function handleGifUpload(event: ChangeEvent<HTMLInputElement>) {
@@ -1328,6 +1334,7 @@ function SystemStatusCard() {
         title: title.trim(),
         message: message.trim() || null,
         gifUrl,
+        gifPosition,
         titleAnimation,
       }),
     onSuccess: (next) => {
@@ -1493,7 +1500,7 @@ function SystemStatusCard() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         <div>
           <label
             htmlFor="ss-animation"
@@ -1563,6 +1570,47 @@ function SystemStatusCard() {
             GIF only · max 8 MB · stored in the public status bucket.
           </p>
         </div>
+
+        <div>
+          <span className="block text-xs font-semibold text-slate-600 mb-1.5 uppercase tracking-wider">
+            GIF position
+          </span>
+          <div
+            role="radiogroup"
+            aria-label="GIF position"
+            className="grid grid-cols-2 gap-1.5 rounded-lg border border-slate-200 bg-slate-50 p-1"
+          >
+            {GIF_POSITION_OPTIONS.map((option) => {
+              const selected = gifPosition === option.value;
+              const disabled = isLoading || gifUploading;
+              return (
+                <label
+                  key={option.value}
+                  className={`flex items-center justify-center rounded-md px-2 py-2 text-xs font-semibold transition focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-1 ${
+                    selected
+                      ? 'bg-slate-900 text-white shadow-sm'
+                      : 'bg-white text-slate-600 hover:bg-slate-50'
+                  } ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
+                >
+                  <input
+                    type="radio"
+                    name="ss-gif-position"
+                    value={option.value}
+                    checked={selected}
+                    onChange={() => setGifPosition(option.value)}
+                    disabled={disabled}
+                    className="sr-only"
+                  />
+                  {option.label}
+                </label>
+              );
+            })}
+          </div>
+          <p className="text-[10px] text-slate-400 mt-1">
+            Left/right sit beside the text on large screens; phones show them
+            on top.
+          </p>
+        </div>
       </div>
 
       <div>
@@ -1589,7 +1637,7 @@ function SystemStatusCard() {
       {/* Live preview */}
       {(title.trim() || message.trim()) && (
         <div
-          key={`${severity}-${titleAnimation}`}
+          key={`${severity}-${titleAnimation}-${gifPosition}`}
           className="rounded-lg border border-slate-200 bg-slate-50 p-3 animate-dialog-pop"
         >
           <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
@@ -1600,6 +1648,7 @@ function SystemStatusCard() {
             title={title}
             message={message}
             gifUrl={gifUrl}
+            gifPosition={gifPosition}
             titleAnimation={titleAnimation}
             enabled={enabled}
           />
@@ -1658,6 +1707,7 @@ function SystemStatusBannerPreview({
   title,
   message,
   gifUrl,
+  gifPosition,
   titleAnimation,
   enabled,
 }: {
@@ -1665,91 +1715,145 @@ function SystemStatusBannerPreview({
   title: string;
   message: string;
   gifUrl: string | null;
+  gifPosition: GifPosition;
   titleAnimation: TitleAnimation;
   enabled: boolean;
 }) {
   const t = SEVERITY_THEMES[severity];
 
-  return (
-    <div
-      className={`overflow-hidden rounded-xl border bg-white shadow-lg ${t.panel} ${
-        enabled ? '' : 'opacity-50'
-      }`}
-    >
-      <div
-        className={`relative h-1.5 w-full overflow-hidden ${t.accent}`}
-        aria-hidden="true"
-      >
-        <span className="absolute inset-0 -translate-x-full animate-accent-sweep bg-gradient-to-r from-transparent via-white/60 to-transparent" />
+  const media = (
+    <SystemStatusGif
+      url={gifUrl}
+      title={title}
+      position={gifPosition}
+      compact
+    />
+  );
+
+  const content = (
+    <>
+      <div className="flex items-start gap-2.5">
+        <span
+          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${t.icon}`}
+        >
+          <Icon
+            name={t.iconName}
+            filled
+            size={20}
+            className="animate-icon-pop"
+          />
+        </span>
+        <div className="min-w-0 flex-1">
+          <span
+            className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${t.pill}`}
+          >
+            {severity}
+          </span>
+          <p
+            className={`mt-1 text-sm font-bold leading-snug text-slate-900 ${
+              TITLE_ANIMATION_CLASSES[titleAnimation]
+            }`}
+          >
+            {title || 'Title preview'}
+          </p>
+        </div>
       </div>
 
-      {gifUrl && (
-        <div className="border-b border-slate-100 bg-slate-50 p-2">
-          <img
-            src={gifUrl}
-            alt={`Status animation: ${title}`}
-            className="mx-auto max-h-32 w-auto max-w-full rounded-lg object-contain"
+      {message && (
+        <div className="mt-2.5 whitespace-pre-line text-xs leading-relaxed text-slate-700">
+          <Bbcode
+            text={message}
+            linkClassName="font-semibold text-primary underline underline-offset-2"
+          />
+        </div>
+      )}
+    </>
+  );
+
+  let body: ReactNode;
+  if (gifPosition === 'top') {
+    body = (
+      <>
+        <div className="border-b border-slate-100 bg-slate-50 p-2 [&:empty]:hidden">
+          {media}
+        </div>
+        <div className="p-4">{content}</div>
+      </>
+    );
+  } else if (gifPosition === 'bottom') {
+    body = (
+      <>
+        <div className="p-4">{content}</div>
+        <div className="border-t border-slate-100 bg-slate-50 p-2 [&:empty]:hidden">
+          {media}
+        </div>
+      </>
+    );
+  } else if (gifPosition === 'left' || gifPosition === 'right') {
+    body = (
+      <>
+        <div className="border-b border-slate-100 bg-slate-50 p-2 [&:empty]:hidden lg:hidden">
+          {media}
+        </div>
+        <div className="p-4">{content}</div>
+      </>
+    );
+  } else {
+    body = <div className="p-4">{content}</div>;
+  }
+
+  return (
+    <div
+      className={`flex w-full flex-col items-center justify-center gap-3 lg:flex-row ${
+        gifPosition === 'right' ? 'lg:flex-row-reverse' : ''
+      }`}
+    >
+      {(gifPosition === 'left' || gifPosition === 'right') && (
+        <div className="hidden lg:block [&:empty]:hidden">
+          <SystemStatusGif
+            url={gifUrl}
+            title={title}
+            position={gifPosition}
+            compact
+            outside
           />
         </div>
       )}
 
-      <div className="p-4">
-        <div className="flex items-start gap-2.5">
-          <span
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${t.icon}`}
-          >
-            <Icon
-              name={t.iconName}
-              filled
-              size={20}
-              className="animate-icon-pop"
-            />
-          </span>
-          <div className="min-w-0 flex-1">
-            <span
-              className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${t.pill}`}
-            >
-              {severity}
-            </span>
-            <p
-              className={`mt-1 text-sm font-bold leading-snug text-slate-900 ${
-                TITLE_ANIMATION_CLASSES[titleAnimation]
-              }`}
-            >
-              {title || 'Title preview'}
-            </p>
-          </div>
+      <div
+        className={`w-full max-w-md overflow-hidden rounded-xl border bg-white shadow-lg ${t.panel} ${
+          enabled ? '' : 'opacity-50'
+        }`}
+      >
+        <div
+          className={`relative h-1.5 w-full overflow-hidden ${t.accent}`}
+          aria-hidden="true"
+        >
+          <span className="absolute inset-0 -translate-x-full animate-accent-sweep bg-gradient-to-r from-transparent via-white/60 to-transparent" />
         </div>
 
-        {message && (
-          <div className="mt-2.5 whitespace-pre-line text-xs leading-relaxed text-slate-700">
-            <Bbcode
-              text={message}
-              linkClassName="font-semibold text-primary underline underline-offset-2"
-            />
-          </div>
+        {body}
+
+        <div className="h-0.5 w-full bg-slate-100" aria-hidden="true">
+          <div className={`h-full w-full ${t.accent}`} />
+        </div>
+
+        <div className="flex items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-4 py-2.5">
+          <p className="text-[11px] text-slate-500">
+            Please read the notice before closing.
+          </p>
+          <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-200 px-3 py-1.5 text-sm font-semibold text-slate-500">
+            <Icon name="schedule" size={16} className="animate-pulse" />
+            <span className="tabular-nums">3s</span>
+          </span>
+        </div>
+
+        {!enabled && (
+          <p className="border-t border-slate-200 px-4 py-2 text-[10px] italic text-slate-500">
+            Hidden — this is what it would look like if enabled.
+          </p>
         )}
       </div>
-
-      <div className="h-0.5 w-full bg-slate-100" aria-hidden="true">
-        <div className={`h-full w-full ${t.accent}`} />
-      </div>
-
-      <div className="flex items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-4 py-2.5">
-        <p className="text-[11px] text-slate-500">
-          Please read the notice before closing.
-        </p>
-        <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-200 px-3 py-1.5 text-sm font-semibold text-slate-500">
-          <Icon name="schedule" size={16} className="animate-pulse" />
-          <span className="tabular-nums">3s</span>
-        </span>
-      </div>
-
-      {!enabled && (
-        <p className="border-t border-slate-200 px-4 py-2 text-[10px] italic text-slate-500">
-          Hidden — this is what it would look like if enabled.
-        </p>
-      )}
     </div>
   );
 }

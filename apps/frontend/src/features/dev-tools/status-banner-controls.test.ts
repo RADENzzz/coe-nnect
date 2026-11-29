@@ -6,6 +6,7 @@ const read = (name: string) =>
   readFileSync(new URL(name, import.meta.url), 'utf8');
 
 const source = read('./DevToolsPage.tsx');
+const api = read('../../api/system-status.api.ts');
 
 test('dev tools labels the college secretary role correctly', () => {
   assert.match(source, /college_secretary:\s*\{/);
@@ -15,15 +16,19 @@ test('dev tools labels the college secretary role correctly', () => {
 
 test('status card uses the shared severity and animation controls', () => {
   assert.match(source, /SEVERITY_OPTIONS/);
+  assert.match(source, /GIF_POSITION_OPTIONS/);
   assert.match(source, /TITLE_ANIMATION_OPTIONS/);
   assert.match(source, /TITLE_ANIMATION_CLASSES/);
   assert.match(source, /SEVERITY_THEMES/);
   assert.match(source, /\[gifUrl,\s*setGifUrl\]/);
+  assert.match(source, /\[gifPosition,\s*setGifPosition\]/);
   assert.match(source, /\[titleAnimation,\s*setTitleAnimation\]/);
   assert.match(source, /setGifUrl\(data\.gifUrl\)/);
+  assert.match(source, /setGifPosition\(data\.gifPosition\)/);
   assert.match(source, /setTitleAnimation\(data\.titleAnimation\)/);
   assert.match(source, /gifUrl,/);
-  assert.match(source, /titleAnimation,/);
+  assert.match(source, /gifPosition,\s*\n\s*titleAnimation,/);
+  assert.match(source, /gifPosition=\{gifPosition\}/);
 });
 
 test('GIF upload uses the global feedback popup and a GIF-only picker', () => {
@@ -39,4 +44,19 @@ test('dev preview renders GIF media and the configured title animation', () => {
   assert.match(source, /<img/);
   assert.match(source, /TITLE_ANIMATION_CLASSES\[titleAnimation\]/);
   assert.match(source, /gifUrl=\{|gifUrl,/);
+});
+
+test('dev preview floats side GIFs outside the preview card', () => {
+  assert.match(source, /outside/);
+  assert.match(source, /hidden lg:block/);
+  assert.match(source, /lg:hidden/);
+  assert.match(source, /lg:flex-row-reverse/);
+  assert.match(source, /\[&:empty\]:hidden/);
+});
+
+test('system status API reads and writes the GIF position', () => {
+  assert.match(api, /gif_position/);
+  assert.match(api, /gifPosition:\s*\(data\.gif_position \?\? 'top'\)/);
+  assert.match(api, /gifPosition\?:\s*GifPosition/);
+  assert.match(api, /titleAnimation:\s*'none',\s*gifPosition:\s*'top'/);
 });

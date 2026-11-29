@@ -19,6 +19,8 @@ export type TitleAnimation =
   | 'pop'
   | 'glow';
 
+export type GifPosition = 'top' | 'bottom' | 'left' | 'right';
+
 @Entity('system_status')
 export class SystemStatus {
   @PrimaryColumn({ name: 'status_id', type: 'smallint' })
@@ -43,6 +45,13 @@ export class SystemStatus {
   /** CSS effect applied to the notice title. */
   @Column({ name: 'title_animation', type: 'text', default: 'none' })
   titleAnimation: TitleAnimation;
+
+  /**
+   * GIF placement. `left`/`right` apply on large screens; phones fall back
+   * to `top` in the renderer without changing this stored value.
+   */
+  @Column({ name: 'gif_position', type: 'text', default: 'top' })
+  gifPosition: GifPosition;
 
   /**
    * App-wide access gate. When true, only the hidden developer

@@ -86,3 +86,26 @@ test('update clears the GIF URL when null is passed', async () => {
   );
   expect(result.gifUrl).toBeNull();
 });
+
+test('getPublic and update carry the GIF position', async () => {
+  const { service, repo } = makeService({ gifPosition: 'left' });
+
+  const current = await service.getPublic();
+  expect(current.gifPosition).toBe('left');
+
+  await service.update(
+    { gifPosition: 'right' as any } as any,
+    'dev-user',
+  );
+  expect(repo.save).toHaveBeenCalledWith(
+    expect.objectContaining({ gifPosition: 'right' }),
+  );
+});
+
+test('getPublic defaults a missing GIF position to top', async () => {
+  const { service } = makeService({ gifPosition: null });
+
+  const result = await service.getPublic();
+
+  expect(result.gifPosition).toBe('top');
+});

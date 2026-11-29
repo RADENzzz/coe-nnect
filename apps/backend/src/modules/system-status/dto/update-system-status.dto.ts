@@ -24,6 +24,13 @@ export const TITLE_ANIMATIONS = [
   'glow',
 ] as const;
 
+export const GIF_POSITIONS = [
+  'top',
+  'bottom',
+  'left',
+  'right',
+] as const;
+
 export class UpdateSystemStatusDto {
   @IsOptional()
   @IsBoolean()
@@ -58,4 +65,8 @@ export class UpdateSystemStatusDto {
   @IsOptional()
   @IsIn(TITLE_ANIMATIONS)
   titleAnimation?: (typeof TITLE_ANIMATIONS)[number];
+
+  @IsOptional()
+  @IsIn(GIF_POSITIONS)
+  gifPosition?: (typeof GIF_POSITIONS)[number];
 }
