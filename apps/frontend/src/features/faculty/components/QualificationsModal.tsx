@@ -18,6 +18,7 @@ import {
 } from '../utils/qualification-subjects';
 import {
   addFacultyQualificationsBulkChunked,
+  BulkAddChunkError,
   mergeBulkAddResult,
 } from '../utils/add-qualifications-bulk';
 import type { FacultyRecord } from '../../../api/faculty.api';
@@ -151,7 +152,25 @@ export default function QualificationsModal({ open, onClose, faculty }: Props) {
     },
     onError: (err, _subjectIds, ctx) => {
       if (ctx) qc.setQueryData(qualsKey, ctx.previous ?? []);
-      feedback.failed(extractApiError(err, 'Failed to add qualifications'));
+      const partial = err instanceof BulkAddChunkError ? err.partial : null;
+      if (partial && partial.qualifications.length > 0) {
+        qc.setQueryData<FacultyQualification[]>(qualsKey, (old) =>
+          mergeBulkAddResult(
+            old ?? [],
+            ctx?.tempIds ?? new Set(),
+            partial.qualifications,
+          ),
+        );
+        qc.invalidateQueries({ queryKey: qualsKey });
+        invalidateRelated();
+      }
+      const reason = err instanceof BulkAddChunkError ? err.cause : err;
+      const message = extractApiError(reason, 'Failed to add qualifications');
+      feedback.failed(
+        partial && partial.added > 0
+          ? `${message} ${partial.added} qualification${partial.added === 1 ? '' : 's'} were saved before the failure.`
+          : message,
+      );
     },
   });
 

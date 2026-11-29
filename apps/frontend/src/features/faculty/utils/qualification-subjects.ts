@@ -115,6 +115,14 @@ export function qualificationSubjectMatches(
 ): boolean {
   if (qualifiedSubjectIds.has(String(view.subject.subjectId))) return false;
 
+  // A subject with no prospectus or elective placement is "Not mapped".
+  // Once the user picks a specific Program, Year, or Term, "Add all matching"
+  // must mean exactly what that filter points to — including electives.
+  const anyFilterSpecific = Boolean(
+    filters.programId || filters.yearLevel || filters.semester,
+  );
+  if (anyFilterSpecific && view.mappings.length === 0) return false;
+
   if (filters.programId) {
     const inProgram = view.mappings.some(
       (mapping) => mapping.programId === filters.programId,

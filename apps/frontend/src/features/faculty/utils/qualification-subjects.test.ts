@@ -40,6 +40,16 @@ const subjects = [
     electiveYearLevel: null,
     electiveSemester: null,
   },
+  {
+    subjectId: '4',
+    subjectCode: 'ELEC-2',
+    title: 'Unplaced Elective',
+    isActive: true,
+    isPlaceholder: false,
+    isElective: true,
+    electiveYearLevel: null,
+    electiveSemester: null,
+  },
 ] as SubjectRecord[];
 
 const prospectus = [
@@ -67,7 +77,7 @@ const anyFilters: QualificationFilters = {
 const views = buildQualificationSubjectViews(subjects, prospectus);
 
 test('builds mapping views from active prospectus rows and elective metadata', () => {
-  assert.equal(views.length, 3);
+  assert.equal(views.length, 4);
   assert.deepEqual(views[0].mappings, [
     {
       programId: 'BSIT',
@@ -128,6 +138,25 @@ test('matches electives across programs but excludes unmapped subjects', () => {
     qualificationSubjectMatches(views[2], filters, new Set<string>()),
     false,
   );
+});
+
+test('excludes unmapped electives whenever any filter is specific', () => {
+  const specificFilters = [
+    { ...anyFilters, programId: 'BSIT' },
+    { ...anyFilters, yearLevel: '2' },
+    { ...anyFilters, semester: '1st' },
+  ];
+
+  assert.equal(
+    qualificationSubjectMatches(views[3], anyFilters, new Set<string>()),
+    true,
+  );
+  for (const filters of specificFilters) {
+    assert.equal(
+      qualificationSubjectMatches(views[3], filters, new Set<string>()),
+      false,
+    );
+  }
 });
 
 test('matches elective year and term metadata', () => {
