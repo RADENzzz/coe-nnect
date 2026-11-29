@@ -94,6 +94,17 @@ export function minuteOptions(min: number, max: number): number[] {
   return options;
 }
 
+/** Render a duration in hours and minutes while keeping the exact total. */
+export function formatDurationLabel(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const remainder = minutes % 60;
+  const parts = [
+    hours > 0 ? `${hours}h` : '',
+    remainder > 0 ? `${remainder}m` : '',
+  ].filter(Boolean);
+  return `${parts.join(' ')} (${minutes} min)`;
+}
+
 /** Report every invalid meeting-pattern value at once, in form order. */
 export function validateMeetingPattern(draft: MeetingPatternDraft): string[] {
   const errors: string[] = [];

@@ -24,4 +24,6 @@ test('page mounts the focused modal and invalidates prospectus-all', () => {
   assert.match(modal, /minuteOptions\(/);
   assert.match(modal, /Exact minutes/);
   assert.match(modal, /buildMeetingPatternPatch\(draft, original\)/);
+  assert.match(modal, /formatDurationLabel\(minutes\)/);
+  assert.doesNotMatch(modal, /\{minutes\} min/);
 });
