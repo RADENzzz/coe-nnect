@@ -170,7 +170,7 @@ export class ProspectusService {
       semester: dto.semester,
       isActive: true,
       lectureSessionsPerWeek: dto.lectureSessionsPerWeek ?? 1,
-      lectureMinutesPerSession: dto.lectureMinutesPerSession ?? 90,
+      lectureMinutesPerSession: dto.lectureMinutesPerSession ?? 60,
       labSessionsPerWeek: dto.labSessionsPerWeek ?? 1,
       labMinutesPerSession: dto.labMinutesPerSession ?? 180,
     });

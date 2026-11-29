@@ -402,7 +402,7 @@ function ScheduleTab({
   const hasLecture = (entry.subject?.lectureUnits ?? 0) > 0;
   const hasLab = (entry.subject?.labUnits ?? 0) > 0;
   const lecSessions = draft.lectureSessionsPerWeek;
-  const lecMinutes = entry.lectureMinutesPerSession ?? 90;
+  const lecMinutes = entry.lectureMinutesPerSession ?? 60;
   const labSessions = draft.labSessionsPerWeek;
   const labMinutes = entry.labMinutesPerSession ?? 180;
   const lecHours = (lecSessions * lecMinutes) / 60;

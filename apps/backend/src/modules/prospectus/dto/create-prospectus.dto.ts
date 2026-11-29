@@ -6,6 +6,7 @@ import {
   Max,
   IsString,
   Matches,
+  IsDivisibleBy,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
@@ -42,6 +43,7 @@ export class CreateProspectusDto {
   @IsInt()
   @Min(30)
   @Max(240)
+  @IsDivisibleBy(30)
   lectureMinutesPerSession?: number;
 
   @IsOptional()
@@ -56,5 +58,6 @@ export class CreateProspectusDto {
   @IsInt()
   @Min(60)
   @Max(300)
+  @IsDivisibleBy(30)
   labMinutesPerSession?: number;
 }
