@@ -235,7 +235,7 @@ test('college dean approves the publish request', async ({ page }) => {
   expect(response.ok(), await response.text()).toBeTruthy();
 
   await expect(page.locator('[aria-label="Status messages"]')).toContainText(
-    `Approved — ${state.subjectCode} · ${state.sectionCode}. The entry is published.`,
+    `Approved — ${state.subjectCode} · ${state.sectionCode}. The entry is published and queued for IDP automatically.`,
   );
   await expect(drawer).toBeHidden();
 
