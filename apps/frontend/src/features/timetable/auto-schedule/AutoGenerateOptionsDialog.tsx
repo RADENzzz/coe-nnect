@@ -66,12 +66,17 @@ export default function AutoGenerateOptionsDialog({
                 type="radio"
                 name="candidate-count"
                 value={option}
+                aria-label={String(option)}
+                aria-describedby={`estimate-${option}`}
                 checked={draftCount === option}
                 onChange={() => setDraftCount(option)}
                 className="accent-primary"
               />
               <span>{option}</span>
-              <span className="text-xs text-on-surface-variant tabular-nums">
+              <span
+                id={`estimate-${option}`}
+                className="text-xs text-on-surface-variant tabular-nums"
+              >
                 {ESTIMATES[option]}
               </span>
             </label>

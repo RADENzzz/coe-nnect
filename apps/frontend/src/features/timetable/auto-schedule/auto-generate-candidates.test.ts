@@ -121,3 +121,25 @@ test('generation guidance states typical ranges and chooser reports measured tim
   assert.match(chooser, /options generated in/);
   assert.match(chooser, /generationElapsedMs/);
 });
+
+test('count radios keep an exact numeric name alongside their timing hint', () => {
+  const dialog = read(
+    'apps/frontend/src/features/timetable/auto-schedule/AutoGenerateOptionsDialog.tsx',
+  );
+
+  assert.match(
+    dialog,
+    /aria-label=\{String\(option\)\}/,
+    'radio name must stay exactly the count even with visible timing text',
+  );
+  assert.match(
+    dialog,
+    /aria-describedby=\{`estimate-\$\{option\}`\}/,
+    'timing hint stays available as a description',
+  );
+  assert.match(
+    dialog,
+    /id=\{`estimate-\$\{option\}`\}/,
+    'timing hint id must match the radio description',
+  );
+});
