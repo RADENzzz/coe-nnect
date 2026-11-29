@@ -19,7 +19,28 @@ const schedule = {
   subjectId: '16',
   subject: { subjectCode: 'CS 101', title: 'Programming' },
   sectionRef: { sectionCode: 'CS-1A' },
-  term: { termName: 'First Term' },
+  term: {
+    termId: '1',
+    termName: 'First Term',
+    schoolYear: '2026-2027',
+    semester: '1st',
+    isActive: true,
+  },
+};
+
+const idpQueuedResult = {
+  termCode: '2026-2027-1st',
+  versionId: '77',
+  versionNumber: 1,
+  entryCount: 1,
+  queued: true,
+  outboxId: '1',
+  queuedAt: null,
+  attempted: false,
+  delivered: false,
+  status: null,
+  attempts: 0,
+  skipped: 'disabled',
 };
 
 describe('SchedulePublishService', () => {
@@ -30,6 +51,7 @@ describe('SchedulePublishService', () => {
   let writeTermMock: jest.Mock;
   let managedScheduleRepo: { update: jest.Mock };
   let dataSource: { transaction: jest.Mock };
+  let idpPublisher: { publishTerm: jest.Mock };
   let service: SchedulePublishService;
 
   beforeEach(() => {
@@ -107,6 +129,10 @@ describe('SchedulePublishService', () => {
       }),
     };
 
+    idpPublisher = {
+      publishTerm: jest.fn(async () => idpQueuedResult),
+    };
+
     service = new SchedulePublishService(
       requestRepo as any,
       scheduleRepo as any,
@@ -117,6 +143,7 @@ describe('SchedulePublishService', () => {
       supabase as any,
       termPublishedVersions as any,
       dataSource as any,
+      idpPublisher as any,
     );
   });
 
@@ -238,6 +265,77 @@ describe('SchedulePublishService', () => {
     assert.equal(scheduleRepo.update.mock.calls[0][1].status, 'published');
   });
 
+  it('queues the approved term in IDP only after the publish transaction commits', async () => {
+    seedPendingRequest();
+    let updatesAtIdpCall = -1;
+    idpPublisher.publishTerm.mockImplementationOnce(async () => {
+      updatesAtIdpCall = scheduleRepo.update.mock.calls.length;
+      return idpQueuedResult;
+    });
+
+    await service.respond('1', { action: 'approve' }, deanProfile);
+
+    expect(idpPublisher.publishTerm).toHaveBeenCalledTimes(1);
+    expect(idpPublisher.publishTerm).toHaveBeenCalledWith('2026-2027-1st');
+    expect(updatesAtIdpCall).toBe(1);
+  });
+
+  it('does not queue IDP when a publish request is rejected', async () => {
+    seedPendingRequest();
+    await service.respond(
+      '1',
+      { action: 'reject', remarks: 'Not yet.' },
+      deanProfile,
+    );
+    expect(idpPublisher.publishTerm).not.toHaveBeenCalled();
+  });
+
+  it('keeps the approval successful when IDP queueing fails', async () => {
+    seedPendingRequest();
+    idpPublisher.publishTerm.mockRejectedValueOnce(new Error('IDP down'));
+
+    const saved = await service.respond(
+      '1',
+      { action: 'approve' },
+      deanProfile,
+    );
+
+    assert.equal(saved.status, 'approved');
+    assert.equal(scheduleRepo.update.mock.calls[0][1].status, 'published');
+  });
+
+  it('skips IDP when the approved term has no semester', async () => {
+    seedPendingRequest({
+      term: {
+        termId: '1',
+        termName: 'First Term',
+        schoolYear: '2026-2027',
+        semester: null,
+        isActive: true,
+      },
+    });
+
+    await service.respond('1', { action: 'approve' }, deanProfile);
+
+    expect(idpPublisher.publishTerm).not.toHaveBeenCalled();
+  });
+
+  it('skips IDP when the approved term code is malformed', async () => {
+    seedPendingRequest({
+      term: {
+        termId: '1',
+        termName: 'First Term',
+        schoolYear: '2026-27',
+        semester: '1st',
+        isActive: true,
+      },
+    });
+
+    await service.respond('1', { action: 'approve' }, deanProfile);
+
+    expect(idpPublisher.publishTerm).not.toHaveBeenCalled();
+  });
+
   test('reject requires remarks and drafts the entry', async () => {
     seedPendingRequest();
     await assert.rejects(
@@ -352,5 +450,6 @@ describe('SchedulePublishService', () => {
       /archive down/);
     assert.equal(scheduleRepo.rows[0].status, 'finalized');
     assert.equal(savedRequest().status, 'pending');
+    expect(idpPublisher.publishTerm).not.toHaveBeenCalled();
   });
 });

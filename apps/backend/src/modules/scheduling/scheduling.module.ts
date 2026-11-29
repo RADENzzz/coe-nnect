@@ -1,5 +1,5 @@
 // apps/backend/src/modules/scheduling/scheduling.module.ts
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Schedule } from './entities/schedule.entity';
 import { TimeSlot } from './entities/time-slot.entity';
@@ -41,6 +41,7 @@ import { ScheduleUnfinalizeController } from './schedule-unfinalize.controller';
 import { ScheduleChangeRequestController } from './schedule-change-request.controller';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { DepartmentsModule } from '../departments/departments.module';
+import { IdpModule } from '../idp/idp.module';
 
 @Module({
   imports: [
@@ -62,6 +63,7 @@ import { DepartmentsModule } from '../departments/departments.module';
     ]),
     NotificationsModule,
     DepartmentsModule,
+    forwardRef(() => IdpModule),
   ],
   // The request controllers go first: their literal routes must resolve
   // before the scheduling controller's `:id` routes.

@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { FacultyRequest } from '../approvals/entities/faculty-request.entity';
 import { Department } from '../departments/entities/department.entity';
@@ -63,7 +63,7 @@ import { IdpProcessedEvent } from './entities/idp-processed-event.entity';
       IdpOutboxItem,
       IdpChangeRequest,
     ]),
-    SchedulingModule,
+    forwardRef(() => SchedulingModule),
   ],
   controllers: [IdpController, IdpSyncController],
   providers: [

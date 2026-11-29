@@ -1,6 +1,8 @@
 import {
   BadRequestException,
   ForbiddenException,
+  forwardRef,
+  Inject,
   Injectable,
   Logger,
   NotFoundException,
@@ -130,7 +132,9 @@ export class IdpScheduleChangeReviewService {
     @InjectRepository(Schedule)
     private readonly scheduleRepo: Repository<Schedule>,
     private readonly changeRequests: IdpChangeRequestService,
+    @Inject(forwardRef(() => SchedulingService))
     private readonly scheduling: SchedulingService,
+    @Inject(forwardRef(() => ScheduleUnfinalizeService))
     private readonly unfinalize: ScheduleUnfinalizeService,
   ) {}
 
