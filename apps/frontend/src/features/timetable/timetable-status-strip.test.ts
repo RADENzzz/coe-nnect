@@ -47,7 +47,7 @@ test('workload panel keeps detail out of the grid', () => {
     'aria-modal="true"',
     'aria-label="Faculty workload"',
     'createPortal',
-    'Needs review',
+    'Faculty load',
     'Workload report',
     'reports/workload',
   ]) {
@@ -156,7 +156,13 @@ test('workload counts are color coded and no-load faculty are visible', () => {
     [
       'panel',
       panelSource,
-      ['bg-red-500', 'bg-amber-500', 'bg-emerald-500', 'bg-slate-400', 'idleFaculty'],
+      [
+        'bg-red-500',
+        'bg-amber-500',
+        'bg-emerald-500',
+        'bg-slate-400',
+        'text-slate-500',
+      ],
     ],
     [
       'focus',
@@ -176,4 +182,33 @@ test('workload counts are color coded and no-load faculty are visible', () => {
       assert.ok(source.includes(token), `missing ${label} token ${token}`);
     }
   }
+});
+
+test('workload drawer lists every faculty load with colored hours', () => {
+  const panelSource = readFileSync(
+    new URL('./components/WorkloadPanel.tsx', import.meta.url),
+    'utf8',
+  );
+
+  for (const token of [
+    'Faculty load',
+    'summary.rows',
+    'assignedHours',
+    'requiredHours',
+    'formatHours',
+    'STATUS_RANK',
+    'STATUS_COLOR',
+    'localeCompare',
+    'text-red-700',
+    'text-amber-700',
+    'text-emerald-700',
+    'text-slate-500',
+    'overflow-y-auto',
+    'Workload report',
+  ]) {
+    assert.ok(panelSource.includes(token), `missing panel token ${token}`);
+  }
+
+  assert.ok(!panelSource.includes('needsReview'), 'partial review list remains');
+  assert.ok(!panelSource.includes('idleFaculty'), 'partial no-load list remains');
 });

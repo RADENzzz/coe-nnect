@@ -3,7 +3,10 @@ import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { useAuthStore } from '../../../store/auth.store';
 import { lockBodyScroll } from '@/lib/body-scroll-lock';
-import type { TimetableWorkloadSummary } from '../utils/timetable-workload';
+import type {
+  TimetableWorkloadStatus,
+  TimetableWorkloadSummary,
+} from '../utils/timetable-workload';
 
 export interface WorkloadPanelProps {
   open: boolean;
@@ -17,6 +20,24 @@ const STATUS_LABEL = {
   full: 'On track',
   idle: 'No load',
 } as const;
+
+const STATUS_RANK: Record<TimetableWorkloadStatus, number> = {
+  overload: 0,
+  under: 1,
+  full: 2,
+  idle: 3,
+};
+
+const STATUS_COLOR: Record<TimetableWorkloadStatus, string> = {
+  overload: 'text-red-700',
+  under: 'text-amber-700',
+  full: 'text-emerald-700',
+  idle: 'text-slate-500',
+};
+
+function formatHours(value: number): string {
+  return Number.isInteger(value) ? String(value) : value.toFixed(1);
+}
 
 export default function WorkloadPanel({
   open,
@@ -48,7 +69,13 @@ export default function WorkloadPanel({
       ? '/dean/reports/workload'
       : '/reports/workload';
 
-  const idleFaculty = summary.rows.filter((row) => row.status === 'idle');
+  const rosterRows = [...summary.rows].sort((a, b) => {
+    const rank = STATUS_RANK[a.status] - STATUS_RANK[b.status];
+    if (rank !== 0) return rank;
+    return `${a.lastName}, ${a.firstName}`.localeCompare(
+      `${b.lastName}, ${b.firstName}`,
+    );
+  });
 
   const stats = [
     { label: 'Over', value: summary.over, dot: 'bg-red-500', color: 'text-red-700' },
@@ -105,51 +132,29 @@ export default function WorkloadPanel({
             ))}
           </div>
 
-          {summary.needsReview.length > 0 && (
-            <section className="mt-5">
-              <h3 className="text-xs font-bold uppercase tracking-wide text-on-surface-variant">
-                Needs review
-              </h3>
-              <ul className="mt-2 divide-y divide-outline-variant">
-                {summary.needsReview.slice(0, 2).map((row) => (
-                  <li
-                    key={row.facultyId}
-                    className="flex items-center justify-between gap-2 py-2"
+          <section className="mt-5">
+            <h3 className="text-xs font-bold uppercase tracking-wide text-on-surface-variant">
+              Faculty load
+            </h3>
+            <ul className="mt-2 divide-y divide-outline-variant">
+              {rosterRows.map((row) => (
+                <li
+                  key={row.facultyId}
+                  className="flex items-center justify-between gap-2 py-2"
+                >
+                  <span className="min-w-0 truncate text-xs font-semibold text-on-surface">
+                    {row.lastName}, {row.firstName}
+                  </span>
+                  <span
+                    className={`shrink-0 text-[11px] font-bold tabular-nums ${STATUS_COLOR[row.status]}`}
                   >
-                    <span className="min-w-0 truncate text-xs font-semibold text-on-surface">
-                      {row.lastName}, {row.firstName}
-                    </span>
-                    <span className="shrink-0 text-[11px] text-on-surface-variant">
-                      {STATUS_LABEL[row.status]}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {idleFaculty.length > 0 && (
-            <section className="mt-5">
-              <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500">
-                No load
-              </h3>
-              <ul className="mt-2 divide-y divide-outline-variant">
-                {idleFaculty.slice(0, 2).map((row) => (
-                  <li
-                    key={row.facultyId}
-                    className="flex items-center justify-between gap-2 py-2"
-                  >
-                    <span className="min-w-0 truncate text-xs font-semibold text-on-surface">
-                      {row.lastName}, {row.firstName}
-                    </span>
-                    <span className="shrink-0 text-[11px] text-slate-500">
-                      No load
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+                    {formatHours(row.assignedHours)}h /{' '}
+                    {formatHours(row.requiredHours)}h · {STATUS_LABEL[row.status]}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
         </div>
 
         <div className="border-t border-surface-variant px-4 py-3">
