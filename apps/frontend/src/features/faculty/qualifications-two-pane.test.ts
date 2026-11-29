@@ -66,6 +66,32 @@ test('qualification E2E pane filters stay relative to each section', () => {
   );
 });
 
+test('qualification E2E subject assertions avoid responsive duplicates', () => {
+  const e2eSource = readFileSync(
+    new URL(
+      '../../../../../e2e/specs/faculty-qualifications.spec.ts',
+      import.meta.url,
+    ),
+    'utf8',
+  );
+
+  assert.match(
+    e2eSource,
+    /availablePane\.getByRole\('checkbox', \{ name: `Select \$\{state\.secondSubjectCode\}` \}\)/,
+    'available-pane subject checks must target the labeled checkbox',
+  );
+  assert.match(
+    e2eSource,
+    /qualifiedPane\.getByRole\('cell', \{ name: state\.secondSubjectCode, exact: true \}\)/,
+    'qualified-pane subject checks must target the table cell',
+  );
+  assert.equal(
+    e2eSource.includes('getByText(state.secondSubjectCode'),
+    false,
+    'generic text matches both the desktop cell and hidden mobile card',
+  );
+});
+
 test('old single-add dropdown and browser dialogs are gone', () => {
   for (const token of [
     'Add Subject',

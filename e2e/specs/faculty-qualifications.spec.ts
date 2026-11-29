@@ -53,10 +53,10 @@ test('dean adds all matching prospectus subjects and removes one', async ({
   await availablePane.getByLabel('Term filter').selectOption('1st');
 
   await expect(
-    availablePane.getByText(state.secondSubjectCode, { exact: true }),
+    availablePane.getByRole('checkbox', { name: `Select ${state.secondSubjectCode}` }),
   ).toBeVisible();
   await expect(
-    qualifiedPane.getByText(state.secondSubjectCode, { exact: true }),
+    qualifiedPane.getByRole('cell', { name: state.secondSubjectCode, exact: true }),
   ).toHaveCount(0);
 
   const addResponse = page.waitForResponse(
@@ -70,10 +70,10 @@ test('dean adds all matching prospectus subjects and removes one', async ({
   expect(added.ok(), await added.text()).toBeTruthy();
 
   await expect(
-    qualifiedPane.getByText(state.secondSubjectCode, { exact: true }),
+    qualifiedPane.getByRole('cell', { name: state.secondSubjectCode, exact: true }),
   ).toBeVisible();
   await expect(
-    availablePane.getByText(state.secondSubjectCode, { exact: true }),
+    availablePane.getByRole('checkbox', { name: `Select ${state.secondSubjectCode}` }),
   ).toHaveCount(0);
 
   await qualifiedPane
@@ -94,6 +94,6 @@ test('dean adds all matching prospectus subjects and removes one', async ({
   expect(removed.ok(), await removed.text()).toBeTruthy();
 
   await expect(
-    qualifiedPane.getByText(state.secondSubjectCode, { exact: true }),
+    qualifiedPane.getByRole('cell', { name: state.secondSubjectCode, exact: true }),
   ).toHaveCount(0);
 });
