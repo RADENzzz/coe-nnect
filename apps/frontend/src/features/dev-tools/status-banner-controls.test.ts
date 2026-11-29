@@ -46,6 +46,14 @@ test('dev preview renders GIF media and the configured title animation', () => {
   assert.match(source, /gifUrl=\{|gifUrl,/);
 });
 
+test('dev preview floats side GIFs outside the preview card', () => {
+  assert.match(source, /outside/);
+  assert.match(source, /hidden lg:block/);
+  assert.match(source, /lg:hidden/);
+  assert.match(source, /lg:flex-row-reverse/);
+  assert.match(source, /\[&:empty\]:hidden/);
+});
+
 test('system status API reads and writes the GIF position', () => {
   assert.match(api, /gif_position/);
   assert.match(api, /gifPosition:\s*\(data\.gif_position \?\? 'top'\)/);

@@ -1791,16 +1791,12 @@ function SystemStatusBannerPreview({
     );
   } else if (gifPosition === 'left' || gifPosition === 'right') {
     body = (
-      <div
-        className={`flex flex-col p-4 ${
-          gifPosition === 'left' ? 'lg:flex-row' : 'lg:flex-row-reverse'
-        }`}
-      >
-        <div className="mb-2 flex max-h-20 max-w-full shrink-0 justify-center [&:empty]:hidden lg:mb-0 lg:w-20 xl:w-24">
+      <>
+        <div className="border-b border-slate-100 bg-slate-50 p-2 [&:empty]:hidden lg:hidden">
           {media}
         </div>
-        <div className="min-w-0 flex-1">{content}</div>
-      </div>
+        <div className="p-4">{content}</div>
+      </>
     );
   } else {
     body = <div className="p-4">{content}</div>;
@@ -1808,38 +1804,56 @@ function SystemStatusBannerPreview({
 
   return (
     <div
-      className={`overflow-hidden rounded-xl border bg-white shadow-lg ${t.panel} ${
-        enabled ? '' : 'opacity-50'
+      className={`flex w-full flex-col items-center justify-center gap-3 lg:flex-row ${
+        gifPosition === 'right' ? 'lg:flex-row-reverse' : ''
       }`}
     >
-      <div
-        className={`relative h-1.5 w-full overflow-hidden ${t.accent}`}
-        aria-hidden="true"
-      >
-        <span className="absolute inset-0 -translate-x-full animate-accent-sweep bg-gradient-to-r from-transparent via-white/60 to-transparent" />
-      </div>
-
-      {body}
-
-      <div className="h-0.5 w-full bg-slate-100" aria-hidden="true">
-        <div className={`h-full w-full ${t.accent}`} />
-      </div>
-
-      <div className="flex items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-4 py-2.5">
-        <p className="text-[11px] text-slate-500">
-          Please read the notice before closing.
-        </p>
-        <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-200 px-3 py-1.5 text-sm font-semibold text-slate-500">
-          <Icon name="schedule" size={16} className="animate-pulse" />
-          <span className="tabular-nums">3s</span>
-        </span>
-      </div>
-
-      {!enabled && (
-        <p className="border-t border-slate-200 px-4 py-2 text-[10px] italic text-slate-500">
-          Hidden — this is what it would look like if enabled.
-        </p>
+      {(gifPosition === 'left' || gifPosition === 'right') && (
+        <div className="hidden lg:block [&:empty]:hidden">
+          <SystemStatusGif
+            url={gifUrl}
+            title={title}
+            position={gifPosition}
+            compact
+            outside
+          />
+        </div>
       )}
+
+      <div
+        className={`w-full max-w-md overflow-hidden rounded-xl border bg-white shadow-lg ${t.panel} ${
+          enabled ? '' : 'opacity-50'
+        }`}
+      >
+        <div
+          className={`relative h-1.5 w-full overflow-hidden ${t.accent}`}
+          aria-hidden="true"
+        >
+          <span className="absolute inset-0 -translate-x-full animate-accent-sweep bg-gradient-to-r from-transparent via-white/60 to-transparent" />
+        </div>
+
+        {body}
+
+        <div className="h-0.5 w-full bg-slate-100" aria-hidden="true">
+          <div className={`h-full w-full ${t.accent}`} />
+        </div>
+
+        <div className="flex items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-4 py-2.5">
+          <p className="text-[11px] text-slate-500">
+            Please read the notice before closing.
+          </p>
+          <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-200 px-3 py-1.5 text-sm font-semibold text-slate-500">
+            <Icon name="schedule" size={16} className="animate-pulse" />
+            <span className="tabular-nums">3s</span>
+          </span>
+        </div>
+
+        {!enabled && (
+          <p className="border-t border-slate-200 px-4 py-2 text-[10px] italic text-slate-500">
+            Hidden — this is what it would look like if enabled.
+          </p>
+        )}
+      </div>
     </div>
   );
 }
