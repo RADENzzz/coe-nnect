@@ -73,3 +73,37 @@ test('timetable page computes scoped workload from designations', () => {
     assert.ok(pageSource.includes(token), `missing ${token}`);
   }
 });
+
+test('timetable page replaces banners with compact status strip', () => {
+  const pageSource = readFileSync(
+    new URL('./TimetablePage.tsx', import.meta.url),
+    'utf8',
+  );
+
+  for (const token of [
+    '<TimetableStatusStrip',
+    '<WorkloadPanel',
+    'workload={workloadSummary}',
+    'hiddenElectives={',
+    'visibleUnresolved.length',
+    'missingSlots={',
+    'onOpenCoverage={() => setCoveragePanelOpen(true)}',
+    'onOpenWorkload={() => setWorkloadPanelOpen(true)}',
+    'data-tour="tt-header"',
+    'data-tour="tt-filters"',
+    'data-tour="tt-grid"',
+  ]) {
+    assert.ok(pageSource.includes(token), `missing ${token}`);
+  }
+
+  for (const token of [
+    'showCoveragePill',
+    'showCoverageBanner',
+    'hidden from plotting',
+    'prospectus slot',
+    'View list',
+    'Fill fields',
+  ]) {
+    assert.equal(pageSource.includes(token), false, `still contains ${token}`);
+  }
+});
