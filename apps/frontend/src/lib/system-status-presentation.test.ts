@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  GIF_POSITION_OPTIONS,
   SEVERITY_OPTIONS,
   SEVERITY_THEMES,
   TITLE_ANIMATION_CLASSES,
@@ -38,4 +39,15 @@ test('title animations are allowlisted and mapped to CSS classes', () => {
       `animate-title-${value}`,
     );
   }
+});
+
+test('GIF positions are allowlisted with readable labels', () => {
+  assert.deepEqual(
+    GIF_POSITION_OPTIONS.map((option) => option.value),
+    ['top', 'bottom', 'left', 'right'],
+  );
+  assert.deepEqual(
+    GIF_POSITION_OPTIONS.map((option) => option.label),
+    ['Top', 'Bottom', 'Left', 'Right'],
+  );
 });

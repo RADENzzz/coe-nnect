@@ -8,6 +8,18 @@ export type SystemStatusSeverity =
 
 export type TitleAnimation = 'none' | 'fade' | 'float' | 'pop' | 'glow';
 
+export type GifPosition = 'top' | 'bottom' | 'left' | 'right';
+
+export const GIF_POSITION_OPTIONS: Array<{
+  value: GifPosition;
+  label: string;
+}> = [
+  { value: 'top', label: 'Top' },
+  { value: 'bottom', label: 'Bottom' },
+  { value: 'left', label: 'Left' },
+  { value: 'right', label: 'Right' },
+];
+
 export const SEVERITY_OPTIONS: Array<{
   value: SystemStatusSeverity;
   label: string;

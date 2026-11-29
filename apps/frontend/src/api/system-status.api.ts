@@ -1,11 +1,12 @@
 import { supabase } from '../lib/supabase';
 import type {
+  GifPosition,
   SystemStatusSeverity,
   TitleAnimation,
 } from '../lib/system-status-presentation';
 import { api } from './client';
 
-export type { SystemStatusSeverity, TitleAnimation };
+export type { GifPosition, SystemStatusSeverity, TitleAnimation };
 
 export interface SystemStatus {
   enabled: boolean;
@@ -16,6 +17,7 @@ export interface SystemStatus {
   message: string | null;
   gifUrl: string | null;
   titleAnimation: TitleAnimation;
+  gifPosition: GifPosition;
   updatedAt: string;
 }
 
@@ -33,7 +35,7 @@ export async function fetchSystemStatus(): Promise<SystemStatus> {
   const { data, error } = await supabase
     .from('system_status')
     .select(
-      'enabled, severity, maintenance_mode, title, message, gif_url, title_animation, updated_at',
+      'enabled, severity, maintenance_mode, title, message, gif_url, title_animation, gif_position, updated_at',
     )
     .eq('status_id', 1)
     .maybeSingle();
@@ -49,6 +51,7 @@ export async function fetchSystemStatus(): Promise<SystemStatus> {
       message: null,
       gifUrl: null,
       titleAnimation: 'none',
+      gifPosition: 'top',
       updatedAt: new Date().toISOString(),
     };
   }
@@ -61,6 +64,7 @@ export async function fetchSystemStatus(): Promise<SystemStatus> {
     message: data.message,
     gifUrl: data.gif_url,
     titleAnimation: (data.title_animation ?? 'none') as TitleAnimation,
+    gifPosition: (data.gif_position ?? 'top') as GifPosition,
     updatedAt: data.updated_at,
   };
 }
@@ -80,6 +84,7 @@ export async function updateSystemStatus(input: {
   message?: string | null;
   gifUrl?: string | null;
   titleAnimation?: TitleAnimation;
+  gifPosition?: GifPosition;
 }): Promise<SystemStatus> {
   const { data } = await api.patch('/v1/system-status', input);
   return data.data;

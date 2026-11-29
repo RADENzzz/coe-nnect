@@ -6,6 +6,7 @@ const read = (name: string) =>
   readFileSync(new URL(name, import.meta.url), 'utf8');
 
 const source = read('./DevToolsPage.tsx');
+const api = read('../../api/system-status.api.ts');
 
 test('dev tools labels the college secretary role correctly', () => {
   assert.match(source, /college_secretary:\s*\{/);
@@ -39,4 +40,11 @@ test('dev preview renders GIF media and the configured title animation', () => {
   assert.match(source, /<img/);
   assert.match(source, /TITLE_ANIMATION_CLASSES\[titleAnimation\]/);
   assert.match(source, /gifUrl=\{|gifUrl,/);
+});
+
+test('system status API reads and writes the GIF position', () => {
+  assert.match(api, /gif_position/);
+  assert.match(api, /gifPosition:\s*\(data\.gif_position \?\? 'top'\)/);
+  assert.match(api, /gifPosition\?:\s*GifPosition/);
+  assert.match(api, /titleAnimation:\s*'none',\s*gifPosition:\s*'top'/);
 });
