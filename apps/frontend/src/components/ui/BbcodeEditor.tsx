@@ -5,7 +5,7 @@ import { Bbcode } from '../../lib/bbcode';
 const PLACEHOLDER =
   'Explain what is happening, what is affected, and when it should be back.\n\n' +
   'Formatting is supported — select text and use the toolbar:\n' +
-  '[b]bold[/b], [i]italic[/i], [url=https://status.example.com]status page[/url], [list][*] item[/list]';
+  '[b]bold[/b], [highlight]highlight[/highlight], [glow]glow[/glow], [url=https://status.example.com]status page[/url]';
 
 interface ToolMeta {
   id: string;
@@ -85,6 +85,48 @@ const BLOCK_TOOLS: Array<
     open: '[center]',
     close: '[/center]',
     sample: 'Centered line',
+  },
+];
+
+/** Effect tags stay allowlisted and render as styled React spans. */
+const EFFECT_TOOLS: Array<
+  ToolMeta & { open: string; close: string; sample: string }
+> = [
+  {
+    id: 'highlight',
+    icon: 'highlight',
+    label: 'Highlight',
+    hint: 'Ctrl+H · [highlight]…[/highlight]',
+    open: '[highlight]',
+    close: '[/highlight]',
+    sample: 'highlighted text',
+  },
+  {
+    id: 'glow',
+    icon: 'auto_awesome',
+    label: 'Glow',
+    hint: 'Ctrl+E · [glow]…[/glow]',
+    open: '[glow]',
+    close: '[/glow]',
+    sample: 'glowing text',
+  },
+  {
+    id: 'float',
+    icon: 'rocket_launch',
+    label: 'Float',
+    hint: 'Ctrl+Shift+M · [float]…[/float]',
+    open: '[float]',
+    close: '[/float]',
+    sample: 'floating text',
+  },
+  {
+    id: 'sparkle',
+    icon: 'stars',
+    label: 'Sparkle',
+    hint: '[sparkle]…[/sparkle]',
+    open: '[sparkle]',
+    close: '[/sparkle]',
+    sample: 'sparkling text',
   },
 ];
 
@@ -238,7 +280,11 @@ export default function BbcodeEditor({
         insertRule();
         break;
       default: {
-        const tool = [...INLINE_TOOLS, ...BLOCK_TOOLS].find((t) => t.id === id);
+        const tool = [
+          ...INLINE_TOOLS,
+          ...BLOCK_TOOLS,
+          ...EFFECT_TOOLS,
+        ].find((t) => t.id === id);
         if (!tool) break;
         const block = BLOCK_TOOLS.some((t) => t.id === id);
         const open = block ? `${tool.open}\n` : tool.open;
@@ -253,7 +299,16 @@ export default function BbcodeEditor({
     if (!mod) return;
 
     const key = event.key.toLowerCase();
-    if (key === 'b') {
+    if (key === 'h' && !event.shiftKey) {
+      event.preventDefault();
+      handleTool('highlight');
+    } else if (key === 'e' && !event.shiftKey) {
+      event.preventDefault();
+      handleTool('glow');
+    } else if (key === 'm' && event.shiftKey) {
+      event.preventDefault();
+      handleTool('float');
+    } else if (key === 'b') {
       event.preventDefault();
       handleTool('bold');
     } else if (key === 'i') {
@@ -359,6 +414,17 @@ export default function BbcodeEditor({
               disabled={disabled}
               onClick={() => handleTool('hr')}
             />
+
+            <span className="mx-1 h-5 w-px bg-slate-200" aria-hidden="true" />
+
+            {EFFECT_TOOLS.map((tool) => (
+              <ToolbarButton
+                key={tool.id}
+                tool={tool}
+                disabled={disabled}
+                onClick={() => handleTool(tool.id)}
+              />
+            ))}
           </div>
 
           <textarea
@@ -382,7 +448,9 @@ export default function BbcodeEditor({
               <code className="rounded bg-slate-200/70 px-1">[i]</code>{' '}
               <code className="rounded bg-slate-200/70 px-1">[u]</code>{' '}
               <code className="rounded bg-slate-200/70 px-1">[url=…]</code>{' '}
-              <code className="rounded bg-slate-200/70 px-1">[list]</code> — or
+              <code className="rounded bg-slate-200/70 px-1">[list]</code>{' '}
+              <code className="rounded bg-slate-200/70 px-1">[glow]</code>{' '}
+              <code className="rounded bg-slate-200/70 px-1">[float]</code> — or
               just paste a link.
             </p>
             {limitNotice && (

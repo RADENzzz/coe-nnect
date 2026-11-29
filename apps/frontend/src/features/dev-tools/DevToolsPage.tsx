@@ -1,4 +1,10 @@
-import { useState, useMemo, useEffect, useRef } from 'react';
+import {
+  useState,
+  useMemo,
+  useEffect,
+  useRef,
+  type ChangeEvent,
+} from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Icon from '../../components/ui/Icon';
@@ -26,6 +32,18 @@ import {
   updateSystemStatus,
   type SystemStatusSeverity,
 } from '../../api/system-status.api';
+import { uploadSystemStatusGif } from '../../api/system-status-media.api';
+import {
+  isValidStatusGif,
+  STATUS_GIF_MAX_BYTES,
+} from '../../api/system-status-media.util';
+import {
+  SEVERITY_OPTIONS,
+  SEVERITY_THEMES,
+  TITLE_ANIMATION_CLASSES,
+  TITLE_ANIMATION_OPTIONS,
+  type TitleAnimation,
+} from '../../lib/system-status-presentation';
 import { useOnlineUsers } from '../../hooks/use-online-users';
 import { formatLastSeen } from '../../lib/utils/format.util';
 import {
@@ -55,6 +73,10 @@ const ROLE_TONE: Record<string, { label: string; className: string }> = {
   college_dean: {
     label: 'Dean',
     className: 'bg-violet-50 text-violet-700 border-violet-200',
+  },
+  college_secretary: {
+    label: 'Secretary',
+    className: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   },
   department_head: {
     label: 'Dept Head',
@@ -1252,6 +1274,9 @@ function SystemStatusCard() {
   const [maintenanceMode, setMaintenanceMode] = useState(false);
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
+  const [gifUrl, setGifUrl] = useState<string | null>(null);
+  const [titleAnimation, setTitleAnimation] = useState<TitleAnimation>('none');
+  const [gifUploading, setGifUploading] = useState(false);
   const [previewAsUser, setPreviewAsUser] = useState(() =>
     isMaintenancePreviewEnabled(),
   );
@@ -1265,7 +1290,34 @@ function SystemStatusCard() {
     setMaintenanceMode(data.maintenanceMode);
     setTitle(data.title ?? '');
     setMessage(data.message ?? '');
+    setGifUrl(data.gifUrl);
+    setTitleAnimation(data.titleAnimation);
   }, [data?.updatedAt]);
+
+  async function handleGifUpload(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    // Allow re-selecting the same file after a failed upload.
+    event.target.value = '';
+    if (!file) return;
+
+    if (!isValidStatusGif(file)) {
+      feedback.failed(
+        `Choose a GIF under ${Math.round(STATUS_GIF_MAX_BYTES / (1024 * 1024))} MB.`,
+      );
+      return;
+    }
+
+    setGifUploading(true);
+    try {
+      const url = await uploadSystemStatusGif(file);
+      setGifUrl(url);
+      feedback.success('GIF uploaded. Save the banner to publish it.');
+    } catch (err) {
+      feedback.failed(extractApiError(err, 'GIF upload failed.'));
+    } finally {
+      setGifUploading(false);
+    }
+  }
 
   const saveMutation = useMutation({
     mutationFn: () =>
@@ -1275,6 +1327,8 @@ function SystemStatusCard() {
         maintenanceMode,
         title: title.trim(),
         message: message.trim() || null,
+        gifUrl,
+        titleAnimation,
       }),
     onSuccess: (next) => {
       queryClient.setQueryData(['system-status'], next);
@@ -1292,17 +1346,6 @@ function SystemStatusCard() {
     },
   });
 
-  const SEVERITY_OPTIONS: Array<{
-    value: SystemStatusSeverity;
-    label: string;
-    dot: string;
-  }> = [
-    { value: 'info', label: 'Info', dot: 'bg-blue-500' },
-    { value: 'warning', label: 'Warning', dot: 'bg-amber-500' },
-    { value: 'critical', label: 'Critical', dot: 'bg-red-500' },
-    { value: 'maintenance', label: 'Maintenance', dot: 'bg-violet-500' },
-  ];
-
   const titleMissing =
     (enabled || maintenanceMode) && title.trim().length === 0;
 
@@ -1315,8 +1358,8 @@ function SystemStatusCard() {
             System Status Banner
           </h2>
           <p className="text-xs text-slate-500 mt-1 max-w-lg">
-            Shown on the login page for everyone. Use it to warn about downtime,
-            maintenance, or a reset in progress.
+            Shown on the login page for everyone. Warn about downtime or a
+            reset, or celebrate completed work with a green Success notice.
           </p>
         </div>
         <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer select-none">
@@ -1407,7 +1450,7 @@ function SystemStatusCard() {
         )}
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
         {SEVERITY_OPTIONS.map((opt) => {
           const active = severity === opt.value;
           return (
@@ -1450,6 +1493,78 @@ function SystemStatusCard() {
         </p>
       </div>
 
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div>
+          <label
+            htmlFor="ss-animation"
+            className="block text-xs font-semibold text-slate-600 mb-1.5 uppercase tracking-wider"
+          >
+            Title animation
+          </label>
+          <select
+            id="ss-animation"
+            value={titleAnimation}
+            onChange={(e) => setTitleAnimation(e.target.value as TitleAnimation)}
+            disabled={isLoading}
+            className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/10"
+          >
+            {TITLE_ANIMATION_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <p className="text-[10px] text-slate-400 mt-1">
+            Disabled automatically for reduced-motion users.
+          </p>
+        </div>
+
+        <div>
+          <label
+            htmlFor="ss-gif"
+            className="block text-xs font-semibold text-slate-600 mb-1.5 uppercase tracking-wider"
+          >
+            GIF media <span className="text-slate-400">(optional)</span>
+          </label>
+          <input
+            id="ss-gif"
+            type="file"
+            accept="image/gif"
+            onChange={handleGifUpload}
+            disabled={isLoading || gifUploading}
+            className="block w-full text-xs text-slate-600 file:mr-2 file:rounded-md file:border-0 file:bg-slate-200 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-slate-700 hover:file:bg-slate-300 disabled:opacity-50"
+          />
+          {gifUploading && (
+            <p className="mt-1 text-[10px] font-semibold text-primary">
+              Uploading GIF…
+            </p>
+          )}
+          {gifUrl && !gifUploading && (
+            <div className="mt-2 flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-1.5">
+              <img
+                src={gifUrl}
+                alt="Selected status GIF"
+                className="h-10 w-10 shrink-0 rounded object-cover"
+              />
+              <p className="min-w-0 flex-1 truncate text-[10px] text-slate-500">
+                GIF ready — save to publish
+              </p>
+              <button
+                type="button"
+                onClick={() => setGifUrl(null)}
+                disabled={isLoading}
+                className="shrink-0 rounded px-2 py-1 text-[10px] font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+              >
+                Remove
+              </button>
+            </div>
+          )}
+          <p className="text-[10px] text-slate-400 mt-1">
+            GIF only · max 8 MB · stored in the public status bucket.
+          </p>
+        </div>
+      </div>
+
       <div>
         <label
           htmlFor="ss-message"
@@ -1474,7 +1589,7 @@ function SystemStatusCard() {
       {/* Live preview */}
       {(title.trim() || message.trim()) && (
         <div
-          key={severity}
+          key={`${severity}-${titleAnimation}`}
           className="rounded-lg border border-slate-200 bg-slate-50 p-3 animate-dialog-pop"
         >
           <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
@@ -1484,6 +1599,8 @@ function SystemStatusCard() {
             severity={severity}
             title={title}
             message={message}
+            gifUrl={gifUrl}
+            titleAnimation={titleAnimation}
             enabled={enabled}
           />
         </div>
@@ -1504,7 +1621,9 @@ function SystemStatusCard() {
         <button
           type="button"
           onClick={() => saveMutation.mutate()}
-          disabled={titleMissing || saveMutation.isPending || isLoading}
+          disabled={
+            titleMissing || saveMutation.isPending || isLoading || gifUploading
+          }
           title={titleMissing ? 'Add a title first' : undefined}
           className="px-4 py-2 text-sm font-semibold bg-primary text-white rounded-lg hover:opacity-90 transition disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5"
         >
@@ -1531,61 +1650,25 @@ function SystemStatusCard() {
 }
 
 /**
- * Local mirror of the system status popup styling.
- * Intentionally duplicated so Dev Tools doesn't depend on the auth feature
- * folder (different bundle chunk).
+ * Local preview of the system status popup. Uses the shared presentation
+ * tokens so Dev Tools can't drift from the login-page banner.
  */
 function SystemStatusBannerPreview({
   severity,
   title,
   message,
+  gifUrl,
+  titleAnimation,
   enabled,
 }: {
   severity: SystemStatusSeverity;
   title: string;
   message: string;
+  gifUrl: string | null;
+  titleAnimation: TitleAnimation;
   enabled: boolean;
 }) {
-  const THEME: Record<
-    SystemStatusSeverity,
-    {
-      panel: string;
-      accent: string;
-      icon: string;
-      iconName: string;
-      pill: string;
-    }
-  > = {
-    info: {
-      panel: 'border-blue-200',
-      accent: 'bg-blue-500',
-      icon: 'bg-blue-100 text-blue-700',
-      iconName: 'info',
-      pill: 'bg-blue-100 text-blue-700',
-    },
-    warning: {
-      panel: 'border-amber-200',
-      accent: 'bg-amber-500',
-      icon: 'bg-amber-100 text-amber-700',
-      iconName: 'warning',
-      pill: 'bg-amber-100 text-amber-700',
-    },
-    critical: {
-      panel: 'border-red-200',
-      accent: 'bg-red-500',
-      icon: 'bg-red-100 text-red-700',
-      iconName: 'error',
-      pill: 'bg-red-100 text-red-700',
-    },
-    maintenance: {
-      panel: 'border-violet-200',
-      accent: 'bg-violet-500',
-      icon: 'bg-violet-100 text-violet-700',
-      iconName: 'build',
-      pill: 'bg-violet-100 text-violet-700',
-    },
-  };
-  const t = THEME[severity];
+  const t = SEVERITY_THEMES[severity];
 
   return (
     <div
@@ -1599,6 +1682,16 @@ function SystemStatusBannerPreview({
       >
         <span className="absolute inset-0 -translate-x-full animate-accent-sweep bg-gradient-to-r from-transparent via-white/60 to-transparent" />
       </div>
+
+      {gifUrl && (
+        <div className="border-b border-slate-100 bg-slate-50 p-2">
+          <img
+            src={gifUrl}
+            alt={`Status animation: ${title}`}
+            className="mx-auto max-h-32 w-auto max-w-full rounded-lg object-contain"
+          />
+        </div>
+      )}
 
       <div className="p-4">
         <div className="flex items-start gap-2.5">
@@ -1618,7 +1711,11 @@ function SystemStatusBannerPreview({
             >
               {severity}
             </span>
-            <p className="mt-1 text-sm font-bold leading-snug text-slate-900">
+            <p
+              className={`mt-1 text-sm font-bold leading-snug text-slate-900 ${
+                TITLE_ANIMATION_CLASSES[titleAnimation]
+              }`}
+            >
               {title || 'Title preview'}
             </p>
           </div>

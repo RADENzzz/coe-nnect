@@ -37,3 +37,16 @@ test('sheet and dialog scrims defer blur to the glass theme', () => {
     }
   }
 });
+
+test('status banner renders GIF media and configured title animation', () => {
+  const source = readFileSync(
+    new URL('../../features/auth/components/SystemStatusBanner.tsx', import.meta.url),
+    'utf8',
+  );
+
+  assert.match(source, /SEVERITY_THEMES/);
+  assert.match(source, /TITLE_ANIMATION_CLASSES/);
+  assert.match(source, /gifUrl/);
+  assert.match(source, /<img/);
+  assert.match(source, /titleAnimation/);
+});
