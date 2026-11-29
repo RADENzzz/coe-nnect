@@ -427,6 +427,63 @@ describe('AutoGenerateService candidate mode', () => {
     ).toBe(120);
   });
 
+  it('shares one rule-context cache across all candidate validations in a request', async () => {
+    const solverClient = {
+      solve: jest.fn().mockResolvedValue({
+        status: 'success',
+        candidates: Array.from({ length: 5 }, (_, index) => ({
+          schedule: [
+            {
+              sectionId: `sec-${index + 1}`,
+              subjectId: 'sub-1',
+              facultyId: `fac-${index + 1}`,
+              roomId: `room-${index + 1}`,
+              day: 'Monday',
+              startTime: '08:00',
+              endTime: '09:00',
+              loadType: index % 2 === 0 ? 'lecture' : 'laboratory',
+            },
+          ],
+          unscheduled: [],
+          objectiveValue: 1,
+          solveTimeSeconds: 0.1,
+        })),
+      }),
+    };
+    const ruleContextBuilder = { build: jest.fn().mockResolvedValue({}) };
+    const { service } = makeService({ solverClient, ruleContextBuilder });
+    jest.spyOn(service as any, 'buildSolverProblem').mockResolvedValue({
+      prospectus: [
+        {
+          subjectId: 'sub-1',
+          lecture_minutes_per_session: 90,
+          lab_minutes_per_session: 120,
+        },
+      ],
+      config: { lectureBlockMinutes: 60, labSplitHours: 3 },
+    });
+
+    const generate = () =>
+      service.autoGenerate(termId, deptId, userId, { candidateCount: 5 } as any);
+    const buildCalls = () =>
+      ruleContextBuilder.build.mock.calls.map(([input]) => input);
+
+    await generate();
+    const firstBuildCalls = buildCalls();
+    expect(firstBuildCalls).toHaveLength(5);
+    const caches = firstBuildCalls.map((call) => call.cache);
+    expect(caches.every((cache) => cache !== undefined)).toBe(true);
+    expect(new Set(caches).size).toBe(1);
+    expect(
+      new Set(firstBuildCalls.map((c) => c.expectedDurationMinutes)).size,
+    ).toBeGreaterThan(1);
+
+    await generate();
+    const secondBuildCalls = buildCalls().slice(firstBuildCalls.length);
+    expect(secondBuildCalls).toHaveLength(5);
+    expect(secondBuildCalls[0].cache).not.toBe(caches[0]);
+  });
+
   it('does not delete or insert schedule rows in candidate mode', async () => {
     const { service, supabase } = makeService();
 

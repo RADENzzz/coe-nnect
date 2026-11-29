@@ -15,7 +15,11 @@ import {
   loadTermName,
 } from '../../notifications/notification-context';
 import { Schedule } from '../entities/schedule.entity';
-import { RuleContextBuilder } from './rule-context.builder';
+import {
+  createRuleContextCache,
+  RuleContextBuilder,
+  type RuleContextCache,
+} from './rule-context.builder';
 import { ConfirmCandidatePayload } from '../dto/confirm-auto-generate.dto';
 import { SchedulingCoverageService } from './scheduling-coverage.service';
 import { SolverClient } from './solver.client';
@@ -805,6 +809,7 @@ export class AutoGenerateService {
           const validatedCandidates: any[] = [];
           const validationTimeoutMessage =
             'Candidate validation took too long. No candidates were returned.';
+          const validationCache = createRuleContextCache();
           for (const candidate of rawCandidates) {
             const remainingMs =
               validationBudgetMs - (Date.now() - validationStarted);
@@ -829,6 +834,7 @@ export class AutoGenerateService {
                   candidateSchedule,
                   ownAutoDraftIds,
                   expectedDurations,
+                  validationCache,
                 ),
                 new Promise<never>((_, reject) => {
                   timeoutHandle = setTimeout(
@@ -1545,6 +1551,7 @@ export class AutoGenerateService {
     }>,
     excludeAutoDraftIds: Set<string>,
     expectedDurations?: Map<string, number>,
+    cache?: RuleContextCache,
   ): Promise<{
     hardFailures: Array<{ ruleId: string; ruleName: string; reason: string }>;
     softWarnings: Array<{ ruleId: string; ruleName: string; reason: string }>;
@@ -1583,6 +1590,7 @@ export class AutoGenerateService {
             expectedDurationKey(block.subjectId, block.loadType),
           ),
           excludeScheduleIds,
+          cache,
         });
         const result = this.constraints.evaluate(context);
 
@@ -2790,6 +2798,7 @@ export class AutoGenerateService {
       const unscheduledCount = unscheduled.length;
 
       // Step 8: revalidate against live data.
+      const validationCache = createRuleContextCache();
       const validation = await this.validateGeneratedSchedule(
         termId,
         deptId,
@@ -2806,6 +2815,7 @@ export class AutoGenerateService {
         })),
         ownAutoDraftIds,
         expectedDurations,
+        validationCache,
       );
       const recomputedWarnings = [...validation.softWarnings];
       this.logger.log(
