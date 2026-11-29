@@ -1,5 +1,9 @@
 import type { DraftSnapshotSummary } from '../../../api/schedule.api';
 import Icon from '../../../components/ui/Icon';
+import {
+  ProgressWords,
+  PROGRESS_WORDS,
+} from '../../../components/ui/ProgressWords';
 
 export interface SavedDraftDrawerProps {
   open: boolean;
@@ -108,7 +112,14 @@ export default function SavedDraftDrawer({
                         disabled={busy}
                         className="shrink-0 border border-primary px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50"
                       >
-                        {busy ? 'Checking…' : 'Load'}
+                        {busy ? (
+                          <ProgressWords
+                            words={PROGRESS_WORDS.checking}
+                            active={busy}
+                          />
+                        ) : (
+                          'Load'
+                        )}
                       </button>
                     </div>
                     <p className="mt-2 text-[11px] text-on-surface-variant">

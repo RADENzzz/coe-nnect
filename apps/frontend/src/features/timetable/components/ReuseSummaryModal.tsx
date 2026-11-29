@@ -1,5 +1,9 @@
 import Modal from '../../../components/ui/Modal';
 import Icon from '../../../components/ui/Icon';
+import {
+  ProgressWords,
+  PROGRESS_WORDS,
+} from '../../../components/ui/ProgressWords';
 import type { ReuseConflict, ReusePreflightResult } from '../../../api/schedule.api';
 
 interface Props {
@@ -87,7 +91,11 @@ export default function ReuseSummaryModal({
               disabled={busy}
               className="bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {busy ? 'Applying…' : 'Use matched subjects'}
+              {busy ? (
+                <ProgressWords words={PROGRESS_WORDS.applying} active={busy} />
+              ) : (
+                'Use matched subjects'
+              )}
             </button>
           )}
         </div>
