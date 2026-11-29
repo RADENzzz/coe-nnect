@@ -1,11 +1,11 @@
 import { supabase } from '../lib/supabase';
+import type {
+  SystemStatusSeverity,
+  TitleAnimation,
+} from '../lib/system-status-presentation';
 import { api } from './client';
 
-export type SystemStatusSeverity =
-  | 'info'
-  | 'warning'
-  | 'critical'
-  | 'maintenance';
+export type { SystemStatusSeverity, TitleAnimation };
 
 export interface SystemStatus {
   enabled: boolean;
@@ -14,6 +14,8 @@ export interface SystemStatus {
   maintenanceMode: boolean;
   title: string | null;
   message: string | null;
+  gifUrl: string | null;
+  titleAnimation: TitleAnimation;
   updatedAt: string;
 }
 
@@ -30,7 +32,9 @@ export interface SystemStatus {
 export async function fetchSystemStatus(): Promise<SystemStatus> {
   const { data, error } = await supabase
     .from('system_status')
-    .select('enabled, severity, maintenance_mode, title, message, updated_at')
+    .select(
+      'enabled, severity, maintenance_mode, title, message, gif_url, title_animation, updated_at',
+    )
     .eq('status_id', 1)
     .maybeSingle();
 
@@ -43,6 +47,8 @@ export async function fetchSystemStatus(): Promise<SystemStatus> {
       maintenanceMode: false,
       title: null,
       message: null,
+      gifUrl: null,
+      titleAnimation: 'none',
       updatedAt: new Date().toISOString(),
     };
   }
@@ -53,6 +59,8 @@ export async function fetchSystemStatus(): Promise<SystemStatus> {
     maintenanceMode: data.maintenance_mode === true,
     title: data.title,
     message: data.message,
+    gifUrl: data.gif_url,
+    titleAnimation: (data.title_animation ?? 'none') as TitleAnimation,
     updatedAt: data.updated_at,
   };
 }
@@ -70,6 +78,8 @@ export async function updateSystemStatus(input: {
   maintenanceMode?: boolean;
   title?: string;
   message?: string | null;
+  gifUrl?: string | null;
+  titleAnimation?: TitleAnimation;
 }): Promise<SystemStatus> {
   const { data } = await api.patch('/v1/system-status', input);
   return data.data;

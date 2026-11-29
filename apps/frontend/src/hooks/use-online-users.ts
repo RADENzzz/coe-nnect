@@ -5,6 +5,7 @@ import { useAuthStore } from '../store/auth.store';
 export type OnlineRole =
   | 'administrator'
   | 'college_dean'
+  | 'college_secretary'
   | 'department_head'
   | 'viewer';
 
@@ -71,8 +72,9 @@ function sortAndDedupe(
   const roleOrder: Record<OnlineRole, number> = {
     administrator: 0,
     college_dean: 1,
-    department_head: 2,
-    viewer: 3,
+    college_secretary: 2,
+    department_head: 3,
+    viewer: 4,
   };
 
   const byUserId = new Map<string, OnlineUser>();

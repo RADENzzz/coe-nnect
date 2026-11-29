@@ -7,9 +7,17 @@ import {
 
 export type SystemStatusSeverity =
   | 'info'
+  | 'success'
   | 'warning'
   | 'critical'
   | 'maintenance';
+
+export type TitleAnimation =
+  | 'none'
+  | 'fade'
+  | 'float'
+  | 'pop'
+  | 'glow';
 
 @Entity('system_status')
 export class SystemStatus {
@@ -27,6 +35,14 @@ export class SystemStatus {
 
   @Column({ type: 'text', nullable: true })
   message: string | null;
+
+  /** Public Supabase Storage URL for the notice's looping GIF. */
+  @Column({ name: 'gif_url', type: 'text', nullable: true })
+  gifUrl: string | null;
+
+  /** CSS effect applied to the notice title. */
+  @Column({ name: 'title_animation', type: 'text', default: 'none' })
+  titleAnimation: TitleAnimation;
 
   /**
    * App-wide access gate. When true, only the hidden developer

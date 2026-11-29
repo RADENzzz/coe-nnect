@@ -4,77 +4,15 @@ import { useQuery } from '@tanstack/react-query';
 import Icon from '../../../components/ui/Icon';
 import { Bbcode } from '../../../lib/bbcode';
 import {
-  fetchSystemStatus,
-  type SystemStatusSeverity,
-} from '../../../api/system-status.api';
+  SEVERITY_THEMES,
+  TITLE_ANIMATION_CLASSES,
+} from '../../../lib/system-status-presentation';
+import { fetchSystemStatus } from '../../../api/system-status.api';
 import { lockBodyScroll } from '@/lib/body-scroll-lock';
 
 const DISMISSED_KEY = 'coe-nnect:dismissed-status';
 /** How long the popup stays un-closable before the close button appears. */
 const CLOSE_DELAY_SECONDS = 5;
-
-interface SeverityTheme {
-  /** Card border colour. */
-  panel: string;
-  /** Top accent bar of the card. */
-  accent: string;
-  /** Icon badge (background + foreground). */
-  icon: string;
-  iconName: string;
-  title: string;
-  body: string;
-  close: string;
-  link: string;
-  /** Severity pill (background + foreground). */
-  pill: string;
-}
-
-const THEMES: Record<SystemStatusSeverity, SeverityTheme> = {
-  info: {
-    panel: 'border-blue-200',
-    accent: 'bg-blue-500',
-    icon: 'bg-blue-100 text-blue-700',
-    iconName: 'info',
-    title: 'text-blue-900',
-    body: 'text-blue-800',
-    close: 'text-blue-500 hover:text-blue-700',
-    link: 'text-blue-700 underline underline-offset-2 hover:text-blue-900 font-semibold',
-    pill: 'bg-blue-100 text-blue-700',
-  },
-  warning: {
-    panel: 'border-amber-200',
-    accent: 'bg-amber-500',
-    icon: 'bg-amber-100 text-amber-700',
-    iconName: 'warning',
-    title: 'text-amber-900',
-    body: 'text-amber-800',
-    close: 'text-amber-500 hover:text-amber-700',
-    link: 'text-amber-800 underline underline-offset-2 hover:text-amber-950 font-semibold',
-    pill: 'bg-amber-100 text-amber-700',
-  },
-  critical: {
-    panel: 'border-red-200',
-    accent: 'bg-red-500',
-    icon: 'bg-red-100 text-red-700',
-    iconName: 'error',
-    title: 'text-red-900',
-    body: 'text-red-800',
-    close: 'text-red-500 hover:text-red-700',
-    link: 'text-red-700 underline underline-offset-2 hover:text-red-950 font-semibold',
-    pill: 'bg-red-100 text-red-700',
-  },
-  maintenance: {
-    panel: 'border-violet-200',
-    accent: 'bg-violet-500',
-    icon: 'bg-violet-100 text-violet-700',
-    iconName: 'build',
-    title: 'text-violet-900',
-    body: 'text-violet-800',
-    close: 'text-violet-500 hover:text-violet-700',
-    link: 'text-violet-700 underline underline-offset-2 hover:text-violet-950 font-semibold',
-    pill: 'bg-violet-100 text-violet-700',
-  },
-};
 
 export default function SystemStatusBanner() {
   const { data, refetch } = useQuery({
@@ -106,6 +44,8 @@ export default function SystemStatusBanner() {
           severity: data.severity,
           title: data.title,
           message: data.message,
+          gifUrl: data.gifUrl,
+          titleAnimation: data.titleAnimation,
           updatedAt: data.updatedAt,
         }
       : null;
@@ -115,6 +55,13 @@ export default function SystemStatusBanner() {
   const severity = active?.severity ?? 'info';
   const title = active?.title ?? '';
   const message = active?.message ?? '';
+  const gifUrl = active?.gifUrl ?? null;
+  const titleAnimation = active?.titleAnimation ?? 'none';
+
+  const [gifFailed, setGifFailed] = useState(false);
+  useEffect(() => {
+    setGifFailed(false);
+  }, [gifUrl]);
 
   const [dismissedVersion, setDismissedVersion] = useState<string | null>(
     () => {
@@ -219,7 +166,7 @@ export default function SystemStatusBanner() {
 
   if (!active || !open) return null;
 
-  const theme = THEMES[severity];
+  const theme = SEVERITY_THEMES[severity];
 
   return createPortal(
     <div className="fixed inset-0 z-[130] flex items-center justify-center p-4">
@@ -247,6 +194,17 @@ export default function SystemStatusBanner() {
         >
           <span className="absolute inset-0 -translate-x-full animate-accent-sweep bg-gradient-to-r from-transparent via-white/60 to-transparent" />
         </div>
+
+        {gifUrl && !gifFailed && (
+          <div className="border-b border-slate-100 bg-slate-50 p-2 sm:p-3">
+            <img
+              src={gifUrl}
+              alt={`Status animation: ${title}`}
+              onError={() => setGifFailed(true)}
+              className="mx-auto max-h-44 w-auto max-w-full rounded-lg object-contain"
+            />
+          </div>
+        )}
 
         <div className="p-5 sm:p-6">
           <div className="flex items-start gap-3">
@@ -278,7 +236,7 @@ export default function SystemStatusBanner() {
               </span>
               <h2
                 id="system-status-title"
-                className={`mt-1.5 text-base font-bold leading-snug ${theme.title}`}
+                className={`mt-1.5 text-base font-bold leading-snug ${TITLE_ANIMATION_CLASSES[titleAnimation]} ${theme.title}`}
               >
                 {title}
               </h2>
