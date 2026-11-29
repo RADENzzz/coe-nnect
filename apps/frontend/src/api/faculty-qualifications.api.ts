@@ -78,6 +78,22 @@ export async function addFacultyQualification(
   return data.data;
 }
 
+export interface BulkAddQualificationsResult {
+  added: number;
+  qualifications: FacultyQualification[];
+}
+
+export async function addFacultyQualificationsBulk(
+  facultyId: string,
+  subjectIds: string[],
+): Promise<BulkAddQualificationsResult> {
+  const { data } = await api.post(
+    `/v1/faculty/${facultyId}/qualifications/bulk-add`,
+    { subjectIds },
+  );
+  return data.data;
+}
+
 export async function updateFacultyQualification(
   facultyId: string,
   qualId: string,
