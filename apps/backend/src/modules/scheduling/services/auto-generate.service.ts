@@ -15,7 +15,11 @@ import {
   loadTermName,
 } from '../../notifications/notification-context';
 import { Schedule } from '../entities/schedule.entity';
-import { RuleContextBuilder } from './rule-context.builder';
+import {
+  createRuleContextCache,
+  RuleContextBuilder,
+  type RuleContextCache,
+} from './rule-context.builder';
 import { ConfirmCandidatePayload } from '../dto/confirm-auto-generate.dto';
 import { SchedulingCoverageService } from './scheduling-coverage.service';
 import { SolverClient } from './solver.client';
@@ -32,6 +36,11 @@ import {
   resolveLabMinutes,
   resolveLectureMinutes,
 } from './prospectus-duration.util';
+import {
+  CANDIDATE_SOLVER_TIMEOUT_MS,
+  CONFIRM_LOCK_TTL_SECONDS,
+  candidateValidationBudgetMs,
+} from './auto-generate-budget.util';
 
 @Injectable()
 export class AutoGenerateService {
@@ -762,7 +771,7 @@ export class AutoGenerateService {
                 candidateCount,
                 maxTimeSeconds,
               },
-              { timeoutMs: 240_000, attempts: 1 },
+              { timeoutMs: CANDIDATE_SOLVER_TIMEOUT_MS, attempts: 1 },
             );
           } catch (err) {
             return { kind: 'solver-error' as const, error: err as Error };
@@ -795,11 +804,12 @@ export class AutoGenerateService {
                 },
               ];
 
-          const validationBudgetMs = 60_000;
+          const validationBudgetMs = candidateValidationBudgetMs(candidateCount);
           const validationStarted = Date.now();
           const validatedCandidates: any[] = [];
           const validationTimeoutMessage =
             'Candidate validation took too long. No candidates were returned.';
+          const validationCache = createRuleContextCache();
           for (const candidate of rawCandidates) {
             const remainingMs =
               validationBudgetMs - (Date.now() - validationStarted);
@@ -824,6 +834,7 @@ export class AutoGenerateService {
                   candidateSchedule,
                   ownAutoDraftIds,
                   expectedDurations,
+                  validationCache,
                 ),
                 new Promise<never>((_, reject) => {
                   timeoutHandle = setTimeout(
@@ -1540,6 +1551,7 @@ export class AutoGenerateService {
     }>,
     excludeAutoDraftIds: Set<string>,
     expectedDurations?: Map<string, number>,
+    cache?: RuleContextCache,
   ): Promise<{
     hardFailures: Array<{ ruleId: string; ruleName: string; reason: string }>;
     softWarnings: Array<{ ruleId: string; ruleName: string; reason: string }>;
@@ -1578,6 +1590,7 @@ export class AutoGenerateService {
             expectedDurationKey(block.subjectId, block.loadType),
           ),
           excludeScheduleIds,
+          cache,
         });
         const result = this.constraints.evaluate(context);
 
@@ -2563,7 +2576,7 @@ export class AutoGenerateService {
 
     // Serialize the whole Accept with generation and other departments'
     // Accepts in this term. The lock is acquired inside the queued task, so
-    // queue wait time does not consume the 60s lock TTL.
+    // queue wait time does not consume the 300s lock TTL.
     return this.runSerially(termId, async () =>
       this.confirmCandidateCriticalSection(
         termId,
@@ -2586,7 +2599,7 @@ export class AutoGenerateService {
       termId,
       deptId,
       userId,
-      60,
+      CONFIRM_LOCK_TTL_SECONDS,
     );
     if (!locked) {
       throw new ConflictException(
@@ -2785,6 +2798,7 @@ export class AutoGenerateService {
       const unscheduledCount = unscheduled.length;
 
       // Step 8: revalidate against live data.
+      const validationCache = createRuleContextCache();
       const validation = await this.validateGeneratedSchedule(
         termId,
         deptId,
@@ -2801,6 +2815,7 @@ export class AutoGenerateService {
         })),
         ownAutoDraftIds,
         expectedDurations,
+        validationCache,
       );
       const recomputedWarnings = [...validation.softWarnings];
       this.logger.log(

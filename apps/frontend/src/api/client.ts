@@ -17,6 +17,9 @@ const LONG_ENDPOINT_TIMEOUTS: Array<[RegExp, number]> = [
   [/\/solve(\?|$)/, 150_000],
   [/\/extract(\?|$)/, 120_000],
   [/\/prospectus\/.*\/info(\?|$)/, 90_000],
+  [/\/auto-generate\/confirm/, 300_000],
+  [/\/draft-snapshots/, 180_000],
+  [/\/published-versions\/.*\/(preflight|reuse)/, 180_000],
 ];
 
 // Login is deliberately not retried: its Cap token is single-use, so a

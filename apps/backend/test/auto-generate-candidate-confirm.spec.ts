@@ -364,7 +364,7 @@ describe('AutoGenerateService.confirmAutoGenerateCandidate', () => {
   };
 
   it('rejects a stale generationToken with 409 and writes nothing', async () => {
-    const { service, from } = makeService();
+    const { service, from, ruleContextBuilder } = makeService();
     const staleToken = makeToken([
       {
         ...baseOwnDraftRows[0],
@@ -383,6 +383,43 @@ describe('AutoGenerateService.confirmAutoGenerateCandidate', () => {
       .filter(([table]) => table === 'schedule')
       .length;
     expect(scheduleWrites).toBe(0);
+    expect(ruleContextBuilder.build).not.toHaveBeenCalled();
+  });
+
+  it('passes one request-scoped cache to every confirm revalidation build', async () => {
+    const problem = {
+      ...baseProblem,
+      prospectus: [
+        {
+          ...baseProblem.prospectus[0],
+          lecture_minutes_per_session: 90,
+          lab_minutes_per_session: 120,
+        },
+      ],
+    };
+    const { service, ruleContextBuilder } = makeService({
+      problem,
+      tableResponses: durationValidationTableResponses,
+      useRealDurationValidation: true,
+      skipValidationStub: true,
+    });
+    const buildSpy = jest.spyOn(ruleContextBuilder, 'build');
+    const candidate = {
+      ...baseCandidate,
+      schedule: [{ ...baseCandidate.schedule[0], endTime: '09:30' }],
+    };
+
+    await expect(
+      service.confirmAutoGenerateCandidate(termId, deptId, userId, {
+        generationToken: makeToken(),
+        candidate: candidate as any,
+      }),
+    ).resolves.toEqual({ success: true });
+
+    const buildCalls = buildSpy.mock.calls.map(([input]) => input);
+    expect(buildCalls.length).toBeGreaterThan(0);
+    expect(buildCalls.every((call) => call.cache !== undefined)).toBe(true);
+    expect(new Set(buildCalls.map((call) => call.cache)).size).toBe(1);
   });
 
   it('rejects when the accept lock cannot be acquired with 409 and writes nothing', async () => {
@@ -1224,12 +1261,12 @@ describe('AutoGenerateService.confirmAutoGenerateCandidate', () => {
       p_term_id: Number(termId),
       p_dept_id: Number(deptId),
       p_user_id: userId,
-      p_ttl_seconds: 60,
+      p_ttl_seconds: 300,
     });
     expect(acquireCalls[1][1]).toEqual({
       p_term_id: Number(termId),
       p_user_id: userId,
-      p_ttl_seconds: 60,
+      p_ttl_seconds: 300,
     });
 
     const releaseCalls = rpcCalls(rpc, 'release_auto_generate_lock');
@@ -1265,7 +1302,7 @@ describe('AutoGenerateService.confirmAutoGenerateCandidate', () => {
       p_term_id: Number(termId),
       p_dept_id: Number(deptId),
       p_user_id: userId,
-      p_ttl_seconds: 60,
+      p_ttl_seconds: 300,
     });
   });
 

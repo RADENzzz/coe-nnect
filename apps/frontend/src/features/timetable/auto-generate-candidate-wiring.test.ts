@@ -13,12 +13,16 @@ const chooser = read(
   'apps/frontend/src/features/timetable/auto-schedule/AutoScheduleCandidateChooser.tsx',
 );
 
-function section(startMarker: string, endMarker: string): string {
-  const start = page.indexOf(startMarker);
+function section(
+  startMarker: string,
+  endMarker: string,
+  source: string = page,
+): string {
+  const start = source.indexOf(startMarker);
   assert.notEqual(start, -1, `missing ${startMarker}`);
-  const end = page.indexOf(endMarker, start + startMarker.length);
+  const end = source.indexOf(endMarker, start + startMarker.length);
   assert.notEqual(end, -1, `missing ${endMarker}`);
-  return page.slice(start, end);
+  return source.slice(start, end);
 }
 
 test('default generate snapshots live rows and skips pre-abandon', () => {
@@ -190,5 +194,23 @@ test('auto-generate opens options dialog and uses the selected count immediately
   assert.doesNotMatch(
     page,
     /<AutoGenerateButton[\s\S]{0,600}candidateCount=/,
+  );
+});
+
+test('generation timing is measured and both apply paths show a busy button', () => {
+  assert.match(utils, /formatElapsed/);
+  assert.match(utils, /ProgressWords/);
+  assert.match(utils, /PROGRESS_WORDS\.generation/);
+  assert.match(page, /generationElapsedMs=\{generationElapsedMs\}/);
+
+  const handleDirect = section(
+    'const handleUseSelected =',
+    'const handleConfirmUse =',
+    chooser,
+  );
+  assert.match(handleDirect, /setUsingCandidate\(true\)/);
+  assert.match(
+    section('const handleConfirmUse =', 'const selectedLabel =', chooser),
+    /setUsingCandidate\(true\)/,
   );
 });

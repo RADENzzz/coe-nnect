@@ -1,4 +1,8 @@
 import Modal from '../../../components/ui/Modal';
+import {
+  ProgressWords,
+  PROGRESS_WORDS,
+} from '../../../components/ui/ProgressWords';
 
 export interface SaveDraftDialogProps {
   open: boolean;
@@ -46,7 +50,11 @@ export default function SaveDraftDialog({
             disabled={busy || !name.trim() || entryCount === 0}
             className="bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {busy ? 'Saving…' : 'Save draft'}
+            {busy ? (
+              <ProgressWords words={PROGRESS_WORDS.saving} active={busy} />
+            ) : (
+              'Save draft'
+            )}
           </button>
         </div>
       }

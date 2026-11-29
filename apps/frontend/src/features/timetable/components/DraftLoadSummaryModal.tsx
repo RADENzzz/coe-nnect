@@ -1,5 +1,9 @@
 import Modal from '../../../components/ui/Modal';
 import Icon from '../../../components/ui/Icon';
+import {
+  ProgressWords,
+  PROGRESS_WORDS,
+} from '../../../components/ui/ProgressWords';
 import type {
   DraftLoadConflict,
   DraftLoadResult,
@@ -73,7 +77,11 @@ export default function DraftLoadSummaryModal({
             disabled={busy || !result || result.failed || result.conflicts.length > 0}
             className="bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {busy ? 'Loading…' : 'Load this draft'}
+            {busy ? (
+              <ProgressWords words={PROGRESS_WORDS.applying} active={busy} />
+            ) : (
+              'Load this draft'
+            )}
           </button>
         </div>
       }

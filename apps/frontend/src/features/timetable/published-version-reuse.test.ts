@@ -72,6 +72,14 @@ test('reuse summary, conflict workspace, and page handlers are wired', () => {
   assert.match(summaryModal, /result\.summary/);
   assert.doesNotMatch(summaryModal, /updateSchedule|plotSubject|validatePlot/);
 
+  assert.match(summaryModal, /components\/ui\/ProgressWords/);
+  assert.match(
+    summaryModal,
+    /<ProgressWords\s+words=\{PROGRESS_WORDS\.applying\}\s+active=\{busy\}\s*\/>/,
+  );
+  assert.doesNotMatch(summaryModal, /'Applying…'/);
+  assert.match(summaryModal, /disabled=\{busy\}/);
+
   // Workspace: exact prop surface, the shared drag contract, and validation
   // before either draft-write path.
   const propsStart = workspace.indexOf('interface Props');

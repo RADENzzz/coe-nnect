@@ -386,3 +386,25 @@ test('plot modal renders conditional provenance under the picker and destination
   assert.doesNotMatch(modal, /setProvenance|localToast|toastState/);
   assert.doesNotMatch(modal, /\b(alert|confirm|prompt)\s*\(/);
 });
+
+test('plot submit uses rotating progress words for checking, saving, and plotting', () => {
+  const modal = read(
+    'apps/frontend/src/features/plot-subject/PlotSubjectModal.tsx',
+  );
+
+  assert.match(
+    modal,
+    /import \{ ProgressWords, PROGRESS_WORDS \} from '\.\.\/\.\.\/components\/ui\/ProgressWords'/,
+  );
+  assert.match(modal, /PROGRESS_WORDS\.checking/);
+  assert.match(modal, /PROGRESS_WORDS\.saving/);
+  assert.match(modal, /PROGRESS_WORDS\.plotting/);
+  assert.match(
+    modal,
+    /\[\s*`Plotting \$\{multiCount\}…`,\s*\.\.\.PROGRESS_WORDS\.plotting\.slice\(1\),?\s*\]/,
+  );
+  assert.doesNotMatch(modal, /'Checking…'|'Saving…'|'Plotting…'/);
+  assert.doesNotMatch(modal, /border-white\/40|animate-spin/);
+  assert.match(modal, /disabled=\{submitDisabled\}/);
+  assert.match(modal, /disabled=\{submitting\}/);
+});
