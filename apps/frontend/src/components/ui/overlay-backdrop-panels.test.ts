@@ -59,13 +59,25 @@ test('status banner renders GIF media in four positions', () => {
   assert.match(source, /gifPosition === 'left'/);
   assert.match(source, /gifPosition === 'right'/);
   assert.match(source, /flex-col/);
-  assert.match(source, /lg:flex-row/);
-  assert.match(source, /lg:flex-row-reverse/);
   assert.match(source, /max-h-\[45vh\] overflow-y-auto/);
-  assert.match(source, /lg:w-28 xl:w-36/);
-  assert.match(source, /max-h-32 max-w-full/);
   assert.match(mediaSource, /onError/);
   assert.match(mediaSource, /gifFailed/);
+});
+
+test('status banner floats side GIFs outside the modal on large screens', () => {
+  const source = readFileSync(
+    new URL('../../features/auth/components/SystemStatusBanner.tsx', import.meta.url),
+    'utf8',
+  );
+
+  assert.match(source, /outside/);
+  assert.match(source, /hidden lg:block/);
+  assert.match(source, /lg:hidden/);
+  assert.match(source, /max-w-5xl/);
+  assert.match(source, /lg:flex-row/);
+  assert.match(source, /lg:flex-row-reverse/);
+  assert.match(source, /\[&:empty\]:hidden/);
+  assert.match(source, /role="alertdialog"/);
 });
 
 test('status GIF renderer sizes outside companions for side placements', () => {

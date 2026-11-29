@@ -247,16 +247,12 @@ export default function SystemStatusBanner() {
     );
   } else if (gifPosition === 'left' || gifPosition === 'right') {
     noticeBody = (
-      <div
-        className={`flex flex-col p-5 sm:p-6 ${
-          gifPosition === 'left' ? 'lg:flex-row' : 'lg:flex-row-reverse'
-        }`}
-      >
-        <div className="mb-3 flex max-h-32 max-w-full shrink-0 justify-center [&:empty]:hidden lg:mb-0 lg:w-28 xl:w-36">
+      <>
+        <div className="border-b border-slate-100 bg-slate-50 p-2 [&:empty]:hidden sm:p-3 lg:hidden">
           {media}
         </div>
-        <div className="min-w-0 flex-1">{content}</div>
-      </div>
+        <div className="p-5 sm:p-6">{content}</div>
+      </>
     );
   } else {
     noticeBody = <div className="p-5 sm:p-6">{content}</div>;
@@ -274,67 +270,84 @@ export default function SystemStatusBanner() {
       />
 
       <div
-        ref={panelRef}
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="system-status-title"
-        aria-describedby={message ? 'system-status-message' : undefined}
-        tabIndex={-1}
-        className={`relative w-full max-w-lg overflow-hidden rounded-xl border bg-white shadow-2xl outline-none animate-dialog-pop ${theme.panel}`}
+        className={`relative z-10 flex w-full max-w-5xl flex-col items-center gap-4 lg:flex-row lg:justify-center ${
+          gifPosition === 'right' ? 'lg:flex-row-reverse' : ''
+        }`}
       >
-        <div
-          className={`relative h-1.5 w-full overflow-hidden ${theme.accent}`}
-          aria-hidden="true"
-        >
-          <span className="absolute inset-0 -translate-x-full animate-accent-sweep bg-gradient-to-r from-transparent via-white/60 to-transparent" />
-        </div>
-
-        {noticeBody}
-
-        <div className="h-0.5 w-full bg-slate-100" aria-hidden="true">
-          {locked && (
-            <div
-              className={`h-full origin-left animate-countdown ${theme.accent}`}
-              style={{ animationDuration: `${CLOSE_DELAY_SECONDS}s` }}
+        {(gifPosition === 'left' || gifPosition === 'right') && (
+          <div className="hidden lg:block [&:empty]:hidden">
+            <SystemStatusGif
+              url={gifUrl}
+              title={title}
+              position={gifPosition}
+              outside
             />
-          )}
-        </div>
+          </div>
+        )}
 
-        <div className="flex items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-5 py-3">
-          <p className="text-[11px] text-slate-500">
-            {locked
-              ? 'Please read the notice before closing.'
-              : 'You can close this notice now.'}
-          </p>
-
-          <button
-            ref={closeButtonRef}
-            type="button"
-            onClick={dismiss}
-            disabled={locked}
-            aria-label={
-              locked
-                ? `Close notice available in ${secondsLeft} second${secondsLeft === 1 ? '' : 's'}`
-                : 'Close notice'
-            }
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-all duration-200 ${
-              locked
-                ? 'cursor-not-allowed bg-slate-200 text-slate-500'
-                : 'bg-slate-900 text-white hover:bg-slate-700 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-1'
-            }`}
+        <div
+          ref={panelRef}
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="system-status-title"
+          aria-describedby={message ? 'system-status-message' : undefined}
+          tabIndex={-1}
+          className={`relative w-full max-w-lg overflow-hidden rounded-xl border bg-white shadow-2xl outline-none animate-dialog-pop ${theme.panel}`}
+        >
+          <div
+            className={`relative h-1.5 w-full overflow-hidden ${theme.accent}`}
+            aria-hidden="true"
           >
-            {locked ? (
-              <>
-                <Icon name="schedule" size={16} className="animate-pulse" />
-                <span className="tabular-nums">{secondsLeft}s</span>
-              </>
-            ) : (
-              <>
-                <Icon name="close" size={16} className="animate-icon-pop" />
-                Close
-              </>
+            <span className="absolute inset-0 -translate-x-full animate-accent-sweep bg-gradient-to-r from-transparent via-white/60 to-transparent" />
+          </div>
+
+          {noticeBody}
+
+          <div className="h-0.5 w-full bg-slate-100" aria-hidden="true">
+            {locked && (
+              <div
+                className={`h-full origin-left animate-countdown ${theme.accent}`}
+                style={{ animationDuration: `${CLOSE_DELAY_SECONDS}s` }}
+              />
             )}
-          </button>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-5 py-3">
+            <p className="text-[11px] text-slate-500">
+              {locked
+                ? 'Please read the notice before closing.'
+                : 'You can close this notice now.'}
+            </p>
+
+            <button
+              ref={closeButtonRef}
+              type="button"
+              onClick={dismiss}
+              disabled={locked}
+              aria-label={
+                locked
+                  ? `Close notice available in ${secondsLeft} second${secondsLeft === 1 ? '' : 's'}`
+                  : 'Close notice'
+              }
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-all duration-200 ${
+                locked
+                  ? 'cursor-not-allowed bg-slate-200 text-slate-500'
+                  : 'bg-slate-900 text-white hover:bg-slate-700 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-1'
+              }`}
+            >
+              {locked ? (
+                <>
+                  <Icon name="schedule" size={16} className="animate-pulse" />
+                  <span className="tabular-nums">{secondsLeft}s</span>
+                </>
+              ) : (
+                <>
+                  <Icon name="close" size={16} className="animate-icon-pop" />
+                  Close
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </div>
     </div>,
