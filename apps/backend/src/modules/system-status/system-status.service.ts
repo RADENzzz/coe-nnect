@@ -7,6 +7,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
+  GifPosition,
   SystemStatus,
   SystemStatusSeverity,
   TitleAnimation,
@@ -21,6 +22,7 @@ export interface PublicSystemStatus {
   message: string | null;
   gifUrl: string | null;
   titleAnimation: TitleAnimation;
+  gifPosition: GifPosition;
   updatedAt: string;
 }
 
@@ -61,6 +63,7 @@ export class SystemStatusService {
         message: null,
         gifUrl: null,
         titleAnimation: 'none',
+        gifPosition: 'top',
         updatedAt: new Date().toISOString(),
       };
     }
@@ -78,6 +81,7 @@ export class SystemStatusService {
       message: row.message,
       gifUrl: row.gifUrl ?? null,
       titleAnimation: row.titleAnimation ?? 'none',
+      gifPosition: row.gifPosition ?? 'top',
       updatedAt: row.updatedAt.toISOString(),
     };
   }
@@ -168,6 +172,9 @@ export class SystemStatusService {
     if (dto.titleAnimation !== undefined) {
       row.titleAnimation = dto.titleAnimation;
     }
+    if (dto.gifPosition !== undefined) {
+      row.gifPosition = dto.gifPosition;
+    }
     row.updatedBy = actingUserId;
 
     const saved = await this.repo.save(row);
@@ -186,6 +193,7 @@ export class SystemStatusService {
       message: saved.message,
       gifUrl: saved.gifUrl ?? null,
       titleAnimation: saved.titleAnimation ?? 'none',
+      gifPosition: saved.gifPosition ?? 'top',
       updatedAt: saved.updatedAt.toISOString(),
     };
   }
