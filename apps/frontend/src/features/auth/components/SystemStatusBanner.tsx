@@ -173,7 +173,13 @@ export default function SystemStatusBanner() {
   const theme = SEVERITY_THEMES[severity];
 
   const media = (
-    <SystemStatusGif url={gifUrl} title={title} position={gifPosition} />
+    <SystemStatusGif
+      url={gifUrl}
+      title={title}
+      position={gifPosition}
+      fullWidth
+      rimClassName={theme.rim}
+    />
   );
 
   const content = (
@@ -230,7 +236,7 @@ export default function SystemStatusBanner() {
   if (gifPosition === 'top') {
     noticeBody = (
       <>
-        <div className="border-b border-slate-100 bg-slate-50 p-2 [&:empty]:hidden sm:p-3">
+        <div className="overflow-hidden border-b border-slate-100 bg-slate-50 [&:empty]:hidden">
           {media}
         </div>
         <div className="p-5 sm:p-6">{content}</div>
@@ -240,7 +246,7 @@ export default function SystemStatusBanner() {
     noticeBody = (
       <>
         <div className="p-5 sm:p-6">{content}</div>
-        <div className="border-t border-slate-100 bg-slate-50 p-2 [&:empty]:hidden sm:p-3">
+        <div className="overflow-hidden border-t border-slate-100 bg-slate-50 [&:empty]:hidden">
           {media}
         </div>
       </>
@@ -248,7 +254,7 @@ export default function SystemStatusBanner() {
   } else if (gifPosition === 'left' || gifPosition === 'right') {
     noticeBody = (
       <>
-        <div className="border-b border-slate-100 bg-slate-50 p-2 [&:empty]:hidden sm:p-3 lg:hidden">
+        <div className="overflow-hidden border-b border-slate-100 bg-slate-50 [&:empty]:hidden lg:hidden">
           {media}
         </div>
         <div className="p-5 sm:p-6">{content}</div>
@@ -262,7 +268,7 @@ export default function SystemStatusBanner() {
     <div className="fixed inset-0 z-[130] flex items-center justify-center p-4">
       {/* Backdrop — click to dismiss, only after the countdown. */}
       <div
-        className="absolute inset-0 bg-black/40 overlay-backdrop-blur-xs animate-backdrop-in"
+        className="absolute inset-0 bg-black/70 overlay-backdrop-blur-xs animate-backdrop-in"
         aria-hidden="true"
         onClick={() => {
           if (!locked) dismiss();
@@ -280,6 +286,7 @@ export default function SystemStatusBanner() {
               url={gifUrl}
               title={title}
               position={gifPosition}
+              rimClassName={theme.rim}
               outside
             />
           </div>

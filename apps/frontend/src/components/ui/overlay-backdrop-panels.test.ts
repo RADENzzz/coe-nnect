@@ -91,3 +91,35 @@ test('status GIF renderer sizes outside companions for side placements', () => {
   assert.match(mediaSource, /max-h-40 lg:w-40 xl:w-48/);
   assert.match(mediaSource, /gifFailed/);
 });
+
+test('status banner scrim is dark enough to separate the modal and GIF', () => {
+  const source = readFileSync(
+    new URL('../../features/auth/components/SystemStatusBanner.tsx', import.meta.url),
+    'utf8',
+  );
+
+  assert.match(source, /bg-black\/70/);
+  assert.doesNotMatch(source, /bg-black\/40/);
+});
+
+test('status banner uses full-bleed bands and a rimmed outside GIF', () => {
+  const source = readFileSync(
+    new URL('../../features/auth/components/SystemStatusBanner.tsx', import.meta.url),
+    'utf8',
+  );
+
+  assert.match(
+    source,
+    /<SystemStatusGif\s+url=\{gifUrl\}\s+title=\{title\}\s+position=\{gifPosition\}\s+fullWidth\s+rimClassName=\{theme\.rim\}\s+\/>/,
+  );
+  assert.match(
+    source,
+    /border-b border-slate-100 bg-slate-50 \[&:empty\]:hidden/,
+  );
+  assert.match(
+    source,
+    /border-t border-slate-100 bg-slate-50 \[&:empty\]:hidden/,
+  );
+  assert.match(source, /rimClassName=\{theme\.rim\}\s+outside/);
+  assert.doesNotMatch(source, /border-b border-slate-100 bg-slate-50 p-2/);
+});

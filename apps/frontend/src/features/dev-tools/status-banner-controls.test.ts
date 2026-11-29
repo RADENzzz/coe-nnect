@@ -54,6 +54,19 @@ test('dev preview floats side GIFs outside the preview card', () => {
   assert.match(source, /\[&:empty\]:hidden/);
 });
 
+test('dev preview keeps full-bleed bands and a rimmed outside GIF', () => {
+  assert.match(
+    source,
+    /position=\{gifPosition\}\s+compact\s+fullWidth\s+rimClassName=\{t\.rim\}/,
+  );
+  assert.match(
+    source,
+    /position=\{gifPosition\}\s+compact\s+rimClassName=\{t\.rim\}\s+outside/,
+  );
+  assert.match(source, /border-b border-slate-100 bg-slate-50 \[&:empty\]:hidden/);
+  assert.doesNotMatch(source, /border-b border-slate-100 bg-slate-50 p-2/);
+});
+
 test('system status API reads and writes the GIF position', () => {
   assert.match(api, /gif_position/);
   assert.match(api, /gifPosition:\s*\(data\.gif_position \?\? 'top'\)/);
