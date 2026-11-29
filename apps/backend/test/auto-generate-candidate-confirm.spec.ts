@@ -1224,12 +1224,12 @@ describe('AutoGenerateService.confirmAutoGenerateCandidate', () => {
       p_term_id: Number(termId),
       p_dept_id: Number(deptId),
       p_user_id: userId,
-      p_ttl_seconds: 60,
+      p_ttl_seconds: 300,
     });
     expect(acquireCalls[1][1]).toEqual({
       p_term_id: Number(termId),
       p_user_id: userId,
-      p_ttl_seconds: 60,
+      p_ttl_seconds: 300,
     });
 
     const releaseCalls = rpcCalls(rpc, 'release_auto_generate_lock');
@@ -1265,7 +1265,7 @@ describe('AutoGenerateService.confirmAutoGenerateCandidate', () => {
       p_term_id: Number(termId),
       p_dept_id: Number(deptId),
       p_user_id: userId,
-      p_ttl_seconds: 60,
+      p_ttl_seconds: 300,
     });
   });
 

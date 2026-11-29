@@ -32,6 +32,11 @@ import {
   resolveLabMinutes,
   resolveLectureMinutes,
 } from './prospectus-duration.util';
+import {
+  CANDIDATE_SOLVER_TIMEOUT_MS,
+  CONFIRM_LOCK_TTL_SECONDS,
+  candidateValidationBudgetMs,
+} from './auto-generate-budget.util';
 
 @Injectable()
 export class AutoGenerateService {
@@ -762,7 +767,7 @@ export class AutoGenerateService {
                 candidateCount,
                 maxTimeSeconds,
               },
-              { timeoutMs: 240_000, attempts: 1 },
+              { timeoutMs: CANDIDATE_SOLVER_TIMEOUT_MS, attempts: 1 },
             );
           } catch (err) {
             return { kind: 'solver-error' as const, error: err as Error };
@@ -795,7 +800,7 @@ export class AutoGenerateService {
                 },
               ];
 
-          const validationBudgetMs = 60_000;
+          const validationBudgetMs = candidateValidationBudgetMs(candidateCount);
           const validationStarted = Date.now();
           const validatedCandidates: any[] = [];
           const validationTimeoutMessage =
@@ -2563,7 +2568,7 @@ export class AutoGenerateService {
 
     // Serialize the whole Accept with generation and other departments'
     // Accepts in this term. The lock is acquired inside the queued task, so
-    // queue wait time does not consume the 60s lock TTL.
+    // queue wait time does not consume the 300s lock TTL.
     return this.runSerially(termId, async () =>
       this.confirmCandidateCriticalSection(
         termId,
@@ -2586,7 +2591,7 @@ export class AutoGenerateService {
       termId,
       deptId,
       userId,
-      60,
+      CONFIRM_LOCK_TTL_SECONDS,
     );
     if (!locked) {
       throw new ConflictException(
