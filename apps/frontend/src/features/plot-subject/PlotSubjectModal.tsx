@@ -17,6 +17,7 @@ import { useSemesterTypes } from '../../hooks/use-semester-types';
 import {
   generateSlotBoundaries,
   formatTime,
+  timeToMinutes,
 } from '../timetable/utils/time.util';
 import { useAuthStore } from '../../store/auth.store';
 import { SectionHeader, FieldError, HelperText } from './components/PlotFormBits';
@@ -29,11 +30,13 @@ import {
   type SubjectOption,
 } from './plot-subject-options';
 import {
+  DEFAULT_PLOT_DURATION_FALLBACK,
   formatMeetingMinutes,
   isDurationMatch,
   meetingMinutes,
   resolvePlotEndTime,
   resolveProspectusMinutes,
+  type PlotDurationFallback,
 } from './plot-subject-duration';
 
 export type { SubjectOption } from './plot-subject-options';
@@ -104,6 +107,8 @@ interface Props {
   presetStartTime?: string;
   presetEndTime?: string;
   presetLoadType?: 'lecture' | 'laboratory' | 'other';
+  /** Configured scheduling-setting fallback for invalid legacy prospectus minutes. */
+  durationFallback?: PlotDurationFallback;
 }
 
 type PlotMode = 'single' | 'multi';
@@ -127,6 +132,7 @@ export default function PlotSubjectModal({
   presetStartTime,
   presetEndTime,
   presetLoadType,
+  durationFallback = DEFAULT_PLOT_DURATION_FALLBACK,
 }: Props) {
   const queryClient = useQueryClient();
   const feedback = useFeedback();
@@ -179,7 +185,7 @@ export default function PlotSubjectModal({
   const effectiveMinutes =
     isEditMode && editing
       ? meetingMinutes(editing.startTime, editing.endTime)
-      : resolveProspectusMinutes(selectedSubject, form.loadType);
+      : resolveProspectusMinutes(selectedSubject, form.loadType, durationFallback);
 
   const scheduleDeptId = useMemo(
     () =>
@@ -379,6 +385,7 @@ export default function PlotSubjectModal({
       const minutes = resolveProspectusMinutes(
         subjects.find((subject) => subject.subjectId === subjectId),
         loadType,
+        durationFallback,
       );
       const startIndex = TIME_OPTIONS.indexOf(startTime);
       const fallbackEnd =
@@ -466,32 +473,58 @@ export default function PlotSubjectModal({
   }, [form.startTime, form.endTime]);
 
   /**
-   * New blocks follow the prospectus duration: moving the start (or switching
-   * subject/component) keeps the resolved meeting length. Edit mode is left
-   * alone so existing blocks stay at their stored duration.
+   * New blocks follow the prospectus duration. Existing blocks keep their
+   * stored duration on edit-mode start/component changes so manual moves do
+   * not silently resize grandfathered schedules (spec line 113).
    */
   useEffect(() => {
-    if (isEditMode) return;
-    if (!open || !form.subjectId) return;
+    if (!open) return;
+    if (!isEditMode && !form.subjectId) return;
 
-    const minutes = resolveProspectusMinutes(selectedSubject, form.loadType);
+    const storedEditMinutes =
+      isEditMode && editing
+        ? meetingMinutes(editing.startTime, editing.endTime)
+        : undefined;
+    const minutes = isEditMode
+      ? storedEditMinutes
+      : resolveProspectusMinutes(selectedSubject, form.loadType, durationFallback);
 
     setForm((prev) => {
+      const startIdx = TIME_OPTIONS.indexOf(prev.startTime);
+      const minEnd =
+        startIdx >= 0
+          ? TIME_OPTIONS[Math.min(startIdx + 1, TIME_OPTIONS.length - 1)]
+          : prev.endTime;
+      const fallbackEnd =
+        timeToMinutes(prev.endTime) > timeToMinutes(prev.startTime)
+          ? prev.endTime
+          : minEnd;
       const endTime = resolvePlotEndTime(
         prev.startTime,
         minutes,
-        prev.endTime,
+        fallbackEnd,
         TIME_OPTIONS,
       );
       return prev.endTime === endTime ? prev : { ...prev, endTime };
     });
 
+    if (isEditMode) return;
+
     setMultiDays((rows) =>
       rows.map((row) => {
+        const startIdx = TIME_OPTIONS.indexOf(row.startTime);
+        const minEnd =
+          startIdx >= 0
+            ? TIME_OPTIONS[Math.min(startIdx + 1, TIME_OPTIONS.length - 1)]
+            : row.endTime;
+        const fallbackEnd =
+          timeToMinutes(row.endTime) > timeToMinutes(row.startTime)
+            ? row.endTime
+            : minEnd;
         const endTime = resolvePlotEndTime(
           row.startTime,
           minutes,
-          row.endTime,
+          fallbackEnd,
           TIME_OPTIONS,
         );
         return endTime === row.endTime ? row : { ...row, endTime };
@@ -500,10 +533,12 @@ export default function PlotSubjectModal({
   }, [
     open,
     isEditMode,
+    editing,
     form.subjectId,
     form.loadType,
     form.startTime,
     selectedSubject,
+    durationFallback,
   ]);
 
   const sessionStatus = useMemo(() => {
@@ -749,25 +784,30 @@ export default function PlotSubjectModal({
   const fireSubmit = async () => {
     const extRoomTrimmed = form.externalRoomName.trim();
 
-    if (!isEditMode) {
-      const minutes = resolveProspectusMinutes(selectedSubject, form.loadType);
-      const sessionsToCheck =
-        mode === 'multi'
-          ? enabledDays.map((day) => ({
-              startTime: day.startTime,
-              endTime: day.endTime,
-            }))
-          : [{ startTime: form.startTime, endTime: form.endTime }];
-      if (
-        minutes != null &&
-        sessionsToCheck.some(
-          (session) =>
-            !isDurationMatch(session.startTime, session.endTime, minutes),
-        )
-      ) {
-        feedback.failed('End time must match the prospectus meeting duration.');
-        return;
-      }
+    const enforcedMinutes =
+      isEditMode && editing
+        ? meetingMinutes(editing.startTime, editing.endTime)
+        : resolveProspectusMinutes(selectedSubject, form.loadType, durationFallback);
+    const sessionsToCheck =
+      mode === 'multi'
+        ? enabledDays.map((day) => ({
+            startTime: day.startTime,
+            endTime: day.endTime,
+          }))
+        : [{ startTime: form.startTime, endTime: form.endTime }];
+    if (
+      enforcedMinutes != null &&
+      sessionsToCheck.some(
+        (session) =>
+          !isDurationMatch(session.startTime, session.endTime, enforcedMinutes),
+      )
+    ) {
+      feedback.failed(
+        isEditMode
+          ? 'End time must keep the existing meeting duration.'
+          : 'End time must match the prospectus meeting duration.',
+      );
+      return;
     }
 
     if (mode === 'multi') {

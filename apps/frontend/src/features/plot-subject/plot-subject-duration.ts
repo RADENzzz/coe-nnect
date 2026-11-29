@@ -7,8 +7,18 @@ const LECTURE_MIN_MINUTES = 30;
 const LECTURE_MAX_MINUTES = 240;
 const LAB_MIN_MINUTES = 60;
 const LAB_MAX_MINUTES = 300;
-const DEFAULT_LECTURE_MINUTES = 60;
-const DEFAULT_LAB_MINUTES = 180;
+export const DEFAULT_LECTURE_MINUTES = 60;
+export const DEFAULT_LAB_MINUTES = 180;
+
+export interface PlotDurationFallback {
+  lectureMinutes: number;
+  labMinutes: number;
+}
+
+export const DEFAULT_PLOT_DURATION_FALLBACK: PlotDurationFallback = {
+  lectureMinutes: DEFAULT_LECTURE_MINUTES,
+  labMinutes: DEFAULT_LAB_MINUTES,
+};
 
 export type PlotDurationLoadType = 'lecture' | 'laboratory' | 'other';
 
@@ -32,16 +42,39 @@ function isAcceptedMinutes(
   );
 }
 
+function safeFallback(
+  value: unknown,
+  defaultMinutes: number,
+  min: number,
+  max: number,
+): number {
+  return isAcceptedMinutes(value, min, max) ? value : defaultMinutes;
+}
+
 /**
  * Resolves the meeting length a newly plotted block should use. Invalid legacy
- * values fall back to the same lecture/lab defaults as the backend, so the
- * seeded end time is a duration the rule engine accepts.
+ * values fall back to configured scheduling defaults (same acceptance rule as
+ * the backend), so the seeded end time is a duration the rule engine accepts.
  */
 export function resolveProspectusMinutes(
   subject: DurationSubject | null | undefined,
   loadType: PlotDurationLoadType | string | null | undefined,
+  fallback: PlotDurationFallback = DEFAULT_PLOT_DURATION_FALLBACK,
 ): number | undefined {
   if (!subject) return undefined;
+
+  const lectureFallback = safeFallback(
+    fallback.lectureMinutes,
+    DEFAULT_LECTURE_MINUTES,
+    LECTURE_MIN_MINUTES,
+    LECTURE_MAX_MINUTES,
+  );
+  const labFallback = safeFallback(
+    fallback.labMinutes,
+    DEFAULT_LAB_MINUTES,
+    LAB_MIN_MINUTES,
+    LAB_MAX_MINUTES,
+  );
 
   const normalized = String(loadType ?? '')
     .trim()
@@ -50,13 +83,13 @@ export function resolveProspectusMinutes(
     const minutes = subject.lectureMinutesPerSession;
     return isAcceptedMinutes(minutes, LECTURE_MIN_MINUTES, LECTURE_MAX_MINUTES)
       ? minutes
-      : DEFAULT_LECTURE_MINUTES;
+      : lectureFallback;
   }
   if (normalized === 'lab' || normalized === 'laboratory') {
     const minutes = subject.labMinutesPerSession;
     return isAcceptedMinutes(minutes, LAB_MIN_MINUTES, LAB_MAX_MINUTES)
       ? minutes
-      : DEFAULT_LAB_MINUTES;
+      : labFallback;
   }
   return undefined;
 }

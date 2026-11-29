@@ -34,6 +34,7 @@ export interface PlotProgramRecord {
 }
 
 export interface PlotProspectusRow {
+  prospectusId?: string | number | null;
   subjectId: string;
   programId: string;
   yearLevel: number;
@@ -122,6 +123,43 @@ export function describePlotScheduleDestination(
   };
 }
 
+function hasValue(value: unknown): boolean {
+  return value != null && String(value).trim() !== '';
+}
+
+function compareText(left: unknown, right: unknown): number {
+  const a = String(left ?? '');
+  const b = String(right ?? '');
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function compareYearLevel(left: unknown, right: unknown): number {
+  if (hasValue(left) && hasValue(right)) {
+    const a = Number(left);
+    const b = Number(right);
+    if (Number.isFinite(a) && Number.isFinite(b)) return a - b;
+  }
+  return compareText(left, right);
+}
+
+function compareDurationRows(a: PlotProspectusRow, b: PlotProspectusRow): number {
+  return (
+    compareText(a.programId, b.programId) ||
+    compareYearLevel(a.yearLevel, b.yearLevel) ||
+    compareText(a.semester, b.semester) ||
+    compareText(a.prospectusId, b.prospectusId)
+  );
+}
+
+function hasSessionField(row: PlotProspectusRow): boolean {
+  return (
+    row.lectureSessionsPerWeek != null ||
+    row.labSessionsPerWeek != null ||
+    row.lectureMinutesPerSession != null ||
+    row.labMinutesPerSession != null
+  );
+}
+
 /**
  * Manual plotting is driven by the prospectus, not by the flat subject
  * catalog. A minor can be cataloged under CPE while sitting in the BS EE
@@ -172,13 +210,11 @@ export function buildPlotSubjectOptions(
       });
     }
 
-    const sessionRow = rows.find(
-      (row) =>
-        row.lectureSessionsPerWeek != null ||
-        row.labSessionsPerWeek != null ||
-        row.lectureMinutesPerSession != null ||
-        row.labMinutesPerSession != null,
-    );
+    const sessionCandidates = rows.filter(hasSessionField);
+    const sessionRow =
+      (sessionCandidates.length > 0 ? sessionCandidates : rows)
+        .slice()
+        .sort(compareDurationRows)[0];
 
     options.push({
       subjectId: subject.subjectId,

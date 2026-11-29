@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   DURATION_PRESETS_MINUTES,
   buildMeetingPatternPatch,
+  minuteOptions,
   normalizeMeetingPatternDraft,
   validateMeetingPattern,
   type MeetingPatternDraft,
@@ -25,6 +26,17 @@ test('rejects non-30-minute values and out-of-range sessions', () => {
   assert.ok(errors.length >= 4);
 });
 
+test('rejects fractional session counts', () => {
+  const errors = validateMeetingPattern({
+    lectureSessionsPerWeek: 2.5,
+    lectureMinutesPerSession: 60,
+    labSessionsPerWeek: 1.2,
+    labMinutesPerSession: 180,
+  });
+  assert.match(errors.join('\n'), /Lecture sessions must be between 1 and 5\./);
+  assert.match(errors.join('\n'), /Lab sessions must be between 1 and 3\./);
+});
+
 test('exposes the shared duration presets', () => {
   assert.deepEqual([...DURATION_PRESETS_MINUTES], [60, 90, 120, 150, 180]);
 });
@@ -42,6 +54,29 @@ test('builds a four-field patch and applies the lecture/lab defaults', () => {
     labSessionsPerWeek: 1,
     labMinutesPerSession: 180,
   });
+});
+
+test('builds a patch with only changed fields when original is provided', () => {
+  const draft: MeetingPatternDraft = {
+    lectureSessionsPerWeek: 2,
+    lectureMinutesPerSession: 90,
+    labSessionsPerWeek: 1,
+    labMinutesPerSession: 180,
+  };
+  const original: MeetingPatternDraft = {
+    lectureSessionsPerWeek: 1,
+    lectureMinutesPerSession: 90,
+    labSessionsPerWeek: 1,
+    labMinutesPerSession: 180,
+  };
+  assert.deepEqual(buildMeetingPatternPatch(draft, original), {
+    lectureSessionsPerWeek: 2,
+  });
+});
+
+test('minute options cover the full 30-minute range', () => {
+  assert.deepEqual(minuteOptions(30, 240), [30, 60, 90, 120, 150, 180, 210, 240]);
+  assert.deepEqual(minuteOptions(60, 300), [60, 90, 120, 150, 180, 210, 240, 270, 300]);
 });
 
 test('keeps valid minutes and drops unrelated draft keys from the patch', () => {

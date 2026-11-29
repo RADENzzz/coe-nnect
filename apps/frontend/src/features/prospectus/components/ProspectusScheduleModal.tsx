@@ -4,11 +4,11 @@ import Modal from '../../../components/ui/Modal';
 import Icon from '../../../components/ui/Icon';
 import { useFeedback } from '../../../components/ui/FeedbackToast';
 import { extractApiError } from '../../../lib/api-error';
-import { SESSION_LIMITS } from '../utils/sessions-per-week';
 import {
   DURATION_PRESETS_MINUTES,
   MEETING_PATTERN_LIMITS,
   buildMeetingPatternPatch,
+  minuteOptions,
   normalizeMeetingPatternDraft,
   validateMeetingPattern,
   type MeetingPatternDraft,
@@ -50,6 +50,12 @@ export default function ProspectusScheduleModal({
     labSessionsPerWeek: 1,
     labMinutesPerSession: 180,
   });
+  const [original, setOriginal] = useState<MeetingPatternDraft>({
+    lectureSessionsPerWeek: 1,
+    lectureMinutesPerSession: 60,
+    labSessionsPerWeek: 1,
+    labMinutesPerSession: 180,
+  });
   const [saving, setSaving] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
 
@@ -63,17 +69,20 @@ export default function ProspectusScheduleModal({
 
   useEffect(() => {
     if (!open || !entryId) return;
-    setDraft(normalizeMeetingPatternDraft(
-      {
-        lectureSessionsPerWeek,
-        lectureMinutesPerSession,
-        labSessionsPerWeek,
-        labMinutesPerSession,
-      },
-      { lecture: hasLecture, lab: hasLab },
-    ));
+    const loaded: MeetingPatternDraft = {
+      lectureSessionsPerWeek,
+      lectureMinutesPerSession,
+      labSessionsPerWeek,
+      labMinutesPerSession,
+    };
+    const normalized = normalizeMeetingPatternDraft(loaded, {
+      lecture: hasLecture,
+      lab: hasLab,
+    });
+    setDraft(normalized);
+    setOriginal(normalized);
     setSaving(false);
-    setShowErrors(false);
+    setShowErrors(validateMeetingPattern(normalized).length > 0);
   }, [
     open,
     entryId,
@@ -88,8 +97,11 @@ export default function ProspectusScheduleModal({
   if (!entry) return null;
 
   const errors = validateMeetingPattern(draft);
+  const displayErrors = showErrors || errors.length > 0;
   const errorFor = (field: MeetingField) =>
-    showErrors ? errors.find((message) => message.startsWith(ERROR_PREFIX[field])) : undefined;
+    displayErrors
+      ? errors.find((message) => message.startsWith(ERROR_PREFIX[field]))
+      : undefined;
 
   const noPattern = !hasLecture && !hasLab;
   const lecHours = hasLecture
@@ -110,7 +122,10 @@ export default function ProspectusScheduleModal({
 
     setSaving(true);
     try {
-      await onSave(entry.prospectusId, buildMeetingPatternPatch(draft));
+      await onSave(
+        entry.prospectusId,
+        buildMeetingPatternPatch(draft, original),
+      );
       feedback.success('Meeting schedule updated.');
       onClose();
     } catch (err) {
@@ -124,6 +139,13 @@ export default function ProspectusScheduleModal({
   const code = entry.subject?.subjectCode ?? '—';
   const title = entry.subject?.title ?? 'Prospectus entry';
   const saveDisabled = !canWrite || noPattern || saving || errors.length > 0;
+  const saveBlockedReason = !canWrite
+    ? 'You do not have permission to edit this schedule.'
+    : noPattern
+      ? 'Set lecture or lab units before editing this schedule.'
+      : errors.length > 0
+        ? 'Fix the highlighted meeting-pattern values before saving.'
+        : null;
 
   return (
     <Modal
@@ -194,15 +216,15 @@ export default function ProspectusScheduleModal({
             <SessionStepper
               label="Lecture sessions per week"
               value={draft.lectureSessionsPerWeek}
-              min={SESSION_LIMITS.lecture.min}
-              max={SESSION_LIMITS.lecture.max}
+              min={MEETING_PATTERN_LIMITS.lecture.sessions.min}
+              max={MEETING_PATTERN_LIMITS.lecture.sessions.max}
               error={errorFor('lectureSessionsPerWeek')}
               disabled={saving || !canWrite}
               onChange={(lectureSessionsPerWeek) =>
                 setDraft((prev) => ({ ...prev, lectureSessionsPerWeek }))
               }
             />
-            <DurationChips
+            <DurationPicker
               label="Lecture minutes per session"
               value={draft.lectureMinutesPerSession}
               min={MEETING_PATTERN_LIMITS.lecture.minutes.min}
@@ -230,15 +252,15 @@ export default function ProspectusScheduleModal({
             <SessionStepper
               label="Laboratory sessions per week"
               value={draft.labSessionsPerWeek}
-              min={SESSION_LIMITS.lab.min}
-              max={SESSION_LIMITS.lab.max}
+              min={MEETING_PATTERN_LIMITS.lab.sessions.min}
+              max={MEETING_PATTERN_LIMITS.lab.sessions.max}
               error={errorFor('labSessionsPerWeek')}
               disabled={saving || !canWrite}
               onChange={(labSessionsPerWeek) =>
                 setDraft((prev) => ({ ...prev, labSessionsPerWeek }))
               }
             />
-            <DurationChips
+            <DurationPicker
               label="Laboratory minutes per session"
               value={draft.labMinutesPerSession}
               min={MEETING_PATTERN_LIMITS.lab.minutes.min}
@@ -252,7 +274,7 @@ export default function ProspectusScheduleModal({
           </section>
         )}
 
-        {showErrors && errors.length > 0 && (
+        {displayErrors && errors.length > 0 && (
           <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-600 space-y-1">
             <p className="font-semibold flex items-center gap-1.5">
               <Icon name="warning" size={13} />
@@ -264,6 +286,13 @@ export default function ProspectusScheduleModal({
               ))}
             </ul>
           </div>
+        )}
+
+        {saveDisabled && saveBlockedReason && !saving && (
+          <p className="text-[11px] text-on-surface-variant flex items-start gap-1.5">
+            <Icon name="info" size={13} className="shrink-0 mt-0.5" />
+            {saveBlockedReason}
+          </p>
         )}
 
         <p className="text-[11px] text-on-surface-variant flex items-start gap-1.5">
@@ -328,7 +357,7 @@ function SessionStepper({
   );
 }
 
-function DurationChips({
+function DurationPicker({
   label,
   value,
   min,
@@ -345,11 +374,21 @@ function DurationChips({
   disabled: boolean;
   onChange: (next: number) => void;
 }) {
+  const options = minuteOptions(min, max);
+  const current = Number(value);
+  const hasCurrent = Number.isFinite(current);
+  const selectOptions =
+    hasCurrent && !options.includes(current)
+      ? [current, ...options].sort((a, b) => a - b)
+      : options;
+
   return (
     <div className="space-y-1">
       <p className="text-xs font-semibold text-on-surface">{label}</p>
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label={label}>
-        {DURATION_PRESETS_MINUTES.map((minutes) => (
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label={`${label} presets`}>
+        {DURATION_PRESETS_MINUTES.filter(
+          (minutes) => minutes >= min && minutes <= max,
+        ).map((minutes) => (
           <button
             key={minutes}
             type="button"
@@ -366,9 +405,24 @@ function DurationChips({
           </button>
         ))}
       </div>
-      <p className="text-[11px] text-on-surface-variant">
-        In 30-minute steps · {min}–{max} minutes
-      </p>
+      <label className="flex items-center gap-2 text-[11px] text-on-surface-variant">
+        <span className="shrink-0">Exact minutes</span>
+        <select
+          aria-label={label}
+          value={hasCurrent ? String(current) : ''}
+          disabled={disabled}
+          onChange={(e) => onChange(Number(e.target.value))}
+          className="min-w-28 rounded-lg border border-outline-variant bg-surface-container-lowest px-2 py-1 text-[11px] text-on-surface disabled:opacity-50"
+        >
+          {!hasCurrent && <option value="">Select minutes</option>}
+          {selectOptions.map((minutes) => (
+            <option key={minutes} value={minutes}>
+              {minutes} min
+            </option>
+          ))}
+        </select>
+        <span className="text-on-surface-variant/80">30-min steps · {min}–{max}</span>
+      </label>
       {error && <p className="text-[11px] text-rose-600">{error}</p>}
     </div>
   );

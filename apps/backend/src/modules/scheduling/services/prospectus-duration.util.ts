@@ -39,13 +39,6 @@ export interface DurationContext {
   semester?: string | null;
 }
 
-/** A single resolved duration and where it came from. */
-export interface ResolvedDuration {
-  minutes: number;
-  source: 'prospectus' | 'fallback';
-  prospectusId?: string | number | null;
-}
-
 function isAcceptedMinutes(
   value: unknown,
   min: number,
@@ -199,20 +192,29 @@ export function buildExpectedDurationMap(
   fallback: DurationFallback,
 ): Map<string, number> {
   const map = new Map<string, number>();
-  const seenSubjects = new Set<string>();
+  const rowsBySubject = new Map<string, DurationRow[]>();
 
   for (const row of rows ?? []) {
     const subjectId = String(row?.subjectId ?? '').trim();
-    if (!subjectId || seenSubjects.has(subjectId)) continue;
-    seenSubjects.add(subjectId);
+    if (!subjectId) continue;
+    const existing = rowsBySubject.get(subjectId);
+    if (existing) existing.push(row);
+    else rowsBySubject.set(subjectId, [row]);
+  }
+
+  for (const [subjectId, candidates] of rowsBySubject) {
+    const selected =
+      candidates.length === 1
+        ? candidates[0]
+        : [...candidates].sort(compareDurationRows)[0];
 
     map.set(
       expectedDurationKey(subjectId, 'lecture'),
-      resolveLectureMinutes(row, fallback),
+      resolveLectureMinutes(selected, fallback),
     );
     map.set(
       expectedDurationKey(subjectId, 'laboratory'),
-      resolveLabMinutes(row, fallback),
+      resolveLabMinutes(selected, fallback),
     );
   }
 

@@ -52,6 +52,28 @@ test('uses the lecture and lab defaults when prospectus minutes are missing or i
   );
 });
 
+test('uses the configured scheduling fallback when prospectus minutes are missing or invalid', () => {
+  const fallback = { lectureMinutes: 90, labMinutes: 120 };
+  assert.equal(resolveProspectusMinutes({}, 'lecture', fallback), 90);
+  assert.equal(resolveProspectusMinutes({}, 'laboratory', fallback), 120);
+  assert.equal(
+    resolveProspectusMinutes(
+      { lectureMinutesPerSession: 95, labMinutesPerSession: 330 },
+      'lecture',
+      fallback,
+    ),
+    90,
+  );
+  assert.equal(
+    resolveProspectusMinutes(
+      { lectureMinutesPerSession: 95, labMinutesPerSession: 330 },
+      'laboratory',
+      fallback,
+    ),
+    120,
+  );
+});
+
 test('has no resolved duration without a selected subject', () => {
   assert.equal(resolveProspectusMinutes(undefined, 'lecture'), undefined);
   assert.equal(resolveProspectusMinutes(null, 'laboratory'), undefined);
@@ -120,12 +142,14 @@ test('formats meeting minutes for the modal helper text', () => {
   assert.equal(formatMeetingMinutes(undefined), null);
 });
 
-test('edit mode preserves the stored end time', () => {
+test('edit mode preserves the stored duration when start time changes', () => {
   const source = read(
     'apps/frontend/src/features/plot-subject/PlotSubjectModal.tsx',
   );
   assert.match(source, /endTime: editing\.endTime/);
-  assert.match(source, /if \(isEditMode\) return;/);
+  assert.match(source, /meetingMinutes\(editing\.startTime, editing\.endTime\)/);
+  assert.match(source, /storedEditMinutes/);
+  assert.doesNotMatch(source, /if \(isEditMode\) return;\s*\n\s*if \(!open \|\| !form\.subjectId\) return;/);
 });
 
 test('create flow shows the resolved duration in helper text', () => {
@@ -141,7 +165,6 @@ test('create mode rejects mismatched end times through the shared feedback API',
   const source = read(
     'apps/frontend/src/features/plot-subject/PlotSubjectModal.tsx',
   );
-  assert.match(source, /!isEditMode/);
   assert.match(source, /isDurationMatch\(/);
   assert.match(source, /End time must match the prospectus meeting duration\./);
   assert.match(source, /feedback\.failed\(/);

@@ -99,6 +99,11 @@ import {
 import { fetchAllProspectus } from '../../api/prospectus.api';
 import { fetchPrograms } from '../../api/programs.api';
 import { buildPlotSubjectOptions } from '../plot-subject/plot-subject-options';
+import {
+  DEFAULT_PLOT_DURATION_FALLBACK,
+  type PlotDurationFallback,
+} from '../plot-subject/plot-subject-duration';
+import { fetchSettings } from '../../api/system-config.api';
 import VersionHistoryDrawer from './components/VersionHistoryDrawer';
 import VersionViewBanner from './components/VersionViewBanner';
 import VersionCompareModal from './components/VersionCompareModal';
@@ -545,6 +550,45 @@ export default function TimetablePage({ readOnly = false }: Props) {
     () => buildPlotSubjectOptions(plottableSubjects, prospectus, programs),
     [plottableSubjects, prospectus, programs],
   );
+
+  const { data: settingsResponse } = useQuery({
+    queryKey: ['system-config'],
+    queryFn: fetchSettings,
+    enabled: !!user,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const plotDurationFallback = useMemo<PlotDurationFallback>(() => {
+    const settings = settingsResponse?.settings ?? [];
+    const defaults = settingsResponse?.defaults ?? {};
+    const findSetting = (key: string) =>
+      settings.find((setting) => setting.settingKey === key)?.value;
+
+    const toPositiveNumber = (value: unknown): number | null => {
+      if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+        return value;
+      }
+      if (typeof value === 'string' && value.trim() !== '') {
+        const parsed = Number(value);
+        if (Number.isFinite(parsed) && parsed > 0) return parsed;
+      }
+      return null;
+    };
+
+    const lectureMinutes =
+      toPositiveNumber(findSetting('lecture_block_minutes')) ??
+      toPositiveNumber(defaults.lecture_block_minutes) ??
+      DEFAULT_PLOT_DURATION_FALLBACK.lectureMinutes;
+    const labSplitHours =
+      toPositiveNumber(findSetting('lab_split_hours')) ??
+      toPositiveNumber(defaults.lab_split_hours) ??
+      DEFAULT_PLOT_DURATION_FALLBACK.labMinutes / 60;
+
+    return {
+      lectureMinutes,
+      labMinutes: labSplitHours * 60,
+    };
+  }, [settingsResponse]);
 
   const { data: pendingAutoGenerate, refetch: refetchPendingAutoGenerate } =
     useQuery({
@@ -2600,6 +2644,7 @@ export default function TimetablePage({ readOnly = false }: Props) {
             faculty={plotFacultyOptions}
             rooms={plotRoomOptions}
             existingCounts={plotExistingCounts}
+            durationFallback={plotDurationFallback}
           />
         )}
 
@@ -2622,6 +2667,7 @@ export default function TimetablePage({ readOnly = false }: Props) {
             rooms={plotRoomOptions}
             departments={plotDepartmentOptions}
             existingCounts={plotExistingCounts}
+            durationFallback={plotDurationFallback}
           />
         )}
 

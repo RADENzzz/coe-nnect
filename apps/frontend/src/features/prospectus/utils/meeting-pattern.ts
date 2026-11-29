@@ -1,3 +1,5 @@
+import { SESSION_LIMITS } from './sessions-per-week.ts';
+
 /** The four prospectus meeting-pattern fields, editable in the focused window. */
 export interface MeetingPatternDraft {
   lectureSessionsPerWeek: number | null | undefined;
@@ -8,18 +10,24 @@ export interface MeetingPatternDraft {
 
 /** Exactly the fields sent to `PATCH /v1/prospectus/:id`. */
 export interface MeetingPatternPatch {
-  lectureSessionsPerWeek: number;
-  lectureMinutesPerSession: number;
-  labSessionsPerWeek: number;
-  labMinutesPerSession: number;
+  lectureSessionsPerWeek?: number;
+  lectureMinutesPerSession?: number;
+  labSessionsPerWeek?: number;
+  labMinutesPerSession?: number;
 }
 
 /** Duration chips offered for both lecture and laboratory sessions. */
 export const DURATION_PRESETS_MINUTES = [60, 90, 120, 150, 180] as const;
 
 export const MEETING_PATTERN_LIMITS = {
-  lecture: { sessions: { min: 1, max: 5 }, minutes: { min: 30, max: 240 } },
-  lab: { sessions: { min: 1, max: 3 }, minutes: { min: 60, max: 300 } },
+  lecture: {
+    sessions: SESSION_LIMITS.lecture,
+    minutes: { min: 30, max: 240 },
+  },
+  lab: {
+    sessions: SESSION_LIMITS.lab,
+    minutes: { min: 60, max: 300 },
+  },
 } as const;
 
 const DEFAULT_LECTURE_SESSIONS = 1;
@@ -57,33 +65,78 @@ export function normalizeMeetingPatternDraft(
   };
 }
 
-function inRange(value: number | null | undefined, min: number, max: number): boolean {
-  const number = Number(value);
+function toNumber(value: number | null | undefined): number {
+  return Number(value);
+}
+
+function inRange(
+  value: number | null | undefined,
+  min: number,
+  max: number,
+): boolean {
+  const number = toNumber(value);
   return Number.isFinite(number) && number >= min && number <= max;
 }
 
+function isIntegerValue(value: number | null | undefined): boolean {
+  const number = toNumber(value);
+  return Number.isFinite(number) && Number.isInteger(number);
+}
+
 function isThirtyMinuteIncrement(value: number | null | undefined): boolean {
-  const number = Number(value);
+  const number = toNumber(value);
   return Number.isFinite(number) && number % 30 === 0;
+}
+
+export function minuteOptions(min: number, max: number): number[] {
+  const options: number[] = [];
+  for (let minutes = min; minutes <= max; minutes += 30) options.push(minutes);
+  return options;
 }
 
 /** Report every invalid meeting-pattern value at once, in form order. */
 export function validateMeetingPattern(draft: MeetingPatternDraft): string[] {
   const errors: string[] = [];
 
-  if (!inRange(draft.lectureSessionsPerWeek, MEETING_PATTERN_LIMITS.lecture.sessions.min, MEETING_PATTERN_LIMITS.lecture.sessions.max)) {
+  if (
+    !inRange(
+      draft.lectureSessionsPerWeek,
+      MEETING_PATTERN_LIMITS.lecture.sessions.min,
+      MEETING_PATTERN_LIMITS.lecture.sessions.max,
+    ) ||
+    !isIntegerValue(draft.lectureSessionsPerWeek)
+  ) {
     errors.push('Lecture sessions must be between 1 and 5.');
   }
-  if (!inRange(draft.lectureMinutesPerSession, MEETING_PATTERN_LIMITS.lecture.minutes.min, MEETING_PATTERN_LIMITS.lecture.minutes.max)) {
+  if (
+    !inRange(
+      draft.lectureMinutesPerSession,
+      MEETING_PATTERN_LIMITS.lecture.minutes.min,
+      MEETING_PATTERN_LIMITS.lecture.minutes.max,
+    )
+  ) {
     errors.push('Lecture minutes must be between 30 and 240.');
   } else if (!isThirtyMinuteIncrement(draft.lectureMinutesPerSession)) {
     errors.push('Lecture minutes must be in 30-minute increments.');
   }
 
-  if (!inRange(draft.labSessionsPerWeek, MEETING_PATTERN_LIMITS.lab.sessions.min, MEETING_PATTERN_LIMITS.lab.sessions.max)) {
+  if (
+    !inRange(
+      draft.labSessionsPerWeek,
+      MEETING_PATTERN_LIMITS.lab.sessions.min,
+      MEETING_PATTERN_LIMITS.lab.sessions.max,
+    ) ||
+    !isIntegerValue(draft.labSessionsPerWeek)
+  ) {
     errors.push('Lab sessions must be between 1 and 3.');
   }
-  if (!inRange(draft.labMinutesPerSession, MEETING_PATTERN_LIMITS.lab.minutes.min, MEETING_PATTERN_LIMITS.lab.minutes.max)) {
+  if (
+    !inRange(
+      draft.labMinutesPerSession,
+      MEETING_PATTERN_LIMITS.lab.minutes.min,
+      MEETING_PATTERN_LIMITS.lab.minutes.max,
+    )
+  ) {
     errors.push('Lab minutes must be between 60 and 300.');
   } else if (!isThirtyMinuteIncrement(draft.labMinutesPerSession)) {
     errors.push('Lab minutes must be in 30-minute increments.');
@@ -92,14 +145,51 @@ export function validateMeetingPattern(draft: MeetingPatternDraft): string[] {
   return errors;
 }
 
-/** Narrow the draft to the four persisted fields, filling unset defaults. */
+function resolvedPatchValue(
+  value: number | null | undefined,
+  fallback: number,
+): number {
+  return value ?? fallback;
+}
+
+/** Narrow the draft to changed meeting-pattern fields, filling unset defaults. */
 export function buildMeetingPatternPatch(
   draft: MeetingPatternDraft,
+  original: Partial<MeetingPatternDraft> = {},
 ): MeetingPatternPatch {
-  return {
-    lectureSessionsPerWeek: draft.lectureSessionsPerWeek ?? DEFAULT_LECTURE_SESSIONS,
-    lectureMinutesPerSession: draft.lectureMinutesPerSession ?? DEFAULT_LECTURE_MINUTES,
-    labSessionsPerWeek: draft.labSessionsPerWeek ?? DEFAULT_LAB_SESSIONS,
-    labMinutesPerSession: draft.labMinutesPerSession ?? DEFAULT_LAB_MINUTES,
-  };
+  const patch: MeetingPatternPatch = {};
+
+  const nextLectureSessions = resolvedPatchValue(
+    draft.lectureSessionsPerWeek,
+    DEFAULT_LECTURE_SESSIONS,
+  );
+  if (nextLectureSessions !== original.lectureSessionsPerWeek) {
+    patch.lectureSessionsPerWeek = nextLectureSessions;
+  }
+
+  const nextLectureMinutes = resolvedPatchValue(
+    draft.lectureMinutesPerSession,
+    DEFAULT_LECTURE_MINUTES,
+  );
+  if (nextLectureMinutes !== original.lectureMinutesPerSession) {
+    patch.lectureMinutesPerSession = nextLectureMinutes;
+  }
+
+  const nextLabSessions = resolvedPatchValue(
+    draft.labSessionsPerWeek,
+    DEFAULT_LAB_SESSIONS,
+  );
+  if (nextLabSessions !== original.labSessionsPerWeek) {
+    patch.labSessionsPerWeek = nextLabSessions;
+  }
+
+  const nextLabMinutes = resolvedPatchValue(
+    draft.labMinutesPerSession,
+    DEFAULT_LAB_MINUTES,
+  );
+  if (nextLabMinutes !== original.labMinutesPerSession) {
+    patch.labMinutesPerSession = nextLabMinutes;
+  }
+
+  return patch;
 }
