@@ -9,6 +9,9 @@ test('detail drawer exposes a prominent Edit schedule button', () => {
   const panel = read('apps/frontend/src/features/prospectus/components/ProspectusDetailPanel.tsx');
   assert.match(panel, /onEditSchedule\?: \(\) => void/);
   assert.match(panel, /Edit schedule/);
+  assert.doesNotMatch(panel, /type Tab/);
+  assert.doesNotMatch(panel, /ScheduleTab/);
+  assert.doesNotMatch(panel, /onSaveSessions/);
 });
 
 test('page mounts the focused modal and invalidates prospectus-all', () => {

@@ -30,11 +30,7 @@ import ProspectusDetailPanel from './components/ProspectusDetailPanel';
 import ProspectusScheduleModal from './components/ProspectusScheduleModal';
 import { useSemesterTypes } from '../../hooks/use-semester-types';
 import type { MeetingPatternPatch } from './utils/meeting-pattern';
-import {
-  buildSessionsPerWeekPatch,
-  formatSessionsPerWeek,
-  type SessionsPerWeekPatch,
-} from './utils/sessions-per-week';
+import { formatSessionsPerWeek } from './utils/sessions-per-week';
 
 const YEAR_LEVELS = [1, 2, 3, 4, 5, 6];
 
@@ -404,19 +400,6 @@ export default function ProspectusPage() {
     },
     onError: (err: any) =>
       feedback.error(extractApiError(err, 'Failed to duplicate field')),
-  });
-
-  const updateSessionsMutation = useMutation({
-    mutationFn: ({ id, patch }: { id: string; patch: SessionsPerWeekPatch }) =>
-      updateProspectus(id, patch),
-    onSuccess: () => {
-      feedback.success('Sessions per week updated.');
-      invalidateAfterProspectusChange();
-    },
-    onError: (err: unknown) =>
-      feedback.error(
-        extractApiError(err, 'Failed to update sessions per week'),
-      ),
   });
 
   // The focused modal owns the user feedback for this mutation; keep the
@@ -1423,9 +1406,6 @@ export default function ProspectusPage() {
           onDuplicateSlot={() => handleDuplicateSlot(detailLive)}
           onToggleActive={handleToggleFromDetail}
           onDelete={handleDeleteFromDetail}
-          onSaveSessions={(id, patch) =>
-            updateSessionsMutation.mutateAsync({ id, patch }).then(() => undefined)
-          }
         />
       )}
 
