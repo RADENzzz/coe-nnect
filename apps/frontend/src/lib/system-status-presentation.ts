@@ -42,6 +42,7 @@ export interface SeverityTheme {
   close: string;
   link: string;
   pill: string;
+  rim: string;
 }
 
 export const SEVERITY_THEMES: Record<SystemStatusSeverity, SeverityTheme> = {
@@ -55,6 +56,7 @@ export const SEVERITY_THEMES: Record<SystemStatusSeverity, SeverityTheme> = {
     close: 'text-blue-500 hover:text-blue-700',
     link: 'text-blue-700 underline underline-offset-2 hover:text-blue-900 font-semibold',
     pill: 'bg-blue-100 text-blue-700',
+    rim: 'text-blue-500',
   },
   success: {
     panel: 'border-emerald-200',
@@ -66,6 +68,7 @@ export const SEVERITY_THEMES: Record<SystemStatusSeverity, SeverityTheme> = {
     close: 'text-emerald-500 hover:text-emerald-700',
     link: 'text-emerald-700 underline underline-offset-2 hover:text-emerald-950 font-semibold',
     pill: 'bg-emerald-100 text-emerald-700',
+    rim: 'text-emerald-500',
   },
   warning: {
     panel: 'border-amber-200',
@@ -77,6 +80,7 @@ export const SEVERITY_THEMES: Record<SystemStatusSeverity, SeverityTheme> = {
     close: 'text-amber-500 hover:text-amber-700',
     link: 'text-amber-800 underline underline-offset-2 hover:text-amber-950 font-semibold',
     pill: 'bg-amber-100 text-amber-700',
+    rim: 'text-amber-500',
   },
   critical: {
     panel: 'border-red-200',
@@ -88,6 +92,7 @@ export const SEVERITY_THEMES: Record<SystemStatusSeverity, SeverityTheme> = {
     close: 'text-red-500 hover:text-red-700',
     link: 'text-red-700 underline underline-offset-2 hover:text-red-950 font-semibold',
     pill: 'bg-red-100 text-red-700',
+    rim: 'text-red-500',
   },
   maintenance: {
     panel: 'border-violet-200',
@@ -99,6 +104,7 @@ export const SEVERITY_THEMES: Record<SystemStatusSeverity, SeverityTheme> = {
     close: 'text-violet-500 hover:text-violet-700',
     link: 'text-violet-700 underline underline-offset-2 hover:text-violet-950 font-semibold',
     pill: 'bg-violet-100 text-violet-700',
+    rim: 'text-violet-500',
   },
 };
 

@@ -1727,6 +1727,8 @@ function SystemStatusBannerPreview({
       title={title}
       position={gifPosition}
       compact
+      fullWidth
+      rimClassName={t.rim}
     />
   );
 
@@ -1774,7 +1776,7 @@ function SystemStatusBannerPreview({
   if (gifPosition === 'top') {
     body = (
       <>
-        <div className="border-b border-slate-100 bg-slate-50 p-2 [&:empty]:hidden">
+        <div className="overflow-hidden border-b border-slate-100 bg-slate-50 [&:empty]:hidden">
           {media}
         </div>
         <div className="p-4">{content}</div>
@@ -1784,7 +1786,7 @@ function SystemStatusBannerPreview({
     body = (
       <>
         <div className="p-4">{content}</div>
-        <div className="border-t border-slate-100 bg-slate-50 p-2 [&:empty]:hidden">
+        <div className="overflow-hidden border-t border-slate-100 bg-slate-50 [&:empty]:hidden">
           {media}
         </div>
       </>
@@ -1792,7 +1794,7 @@ function SystemStatusBannerPreview({
   } else if (gifPosition === 'left' || gifPosition === 'right') {
     body = (
       <>
-        <div className="border-b border-slate-100 bg-slate-50 p-2 [&:empty]:hidden lg:hidden">
+        <div className="overflow-hidden border-b border-slate-100 bg-slate-50 [&:empty]:hidden lg:hidden">
           {media}
         </div>
         <div className="p-4">{content}</div>
@@ -1815,6 +1817,7 @@ function SystemStatusBannerPreview({
             title={title}
             position={gifPosition}
             compact
+            rimClassName={t.rim}
             outside
           />
         </div>

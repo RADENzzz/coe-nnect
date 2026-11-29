@@ -7,6 +7,8 @@ interface SystemStatusGifProps {
   position: GifPosition;
   compact?: boolean;
   outside?: boolean;
+  fullWidth?: boolean;
+  rimClassName?: string;
 }
 
 /**
@@ -19,6 +21,8 @@ export default function SystemStatusGif({
   position,
   compact = false,
   outside = false,
+  fullWidth = false,
+  rimClassName = 'text-blue-500',
 }: SystemStatusGifProps) {
   const [gifFailed, setGifFailed] = useState(false);
 
@@ -33,20 +37,34 @@ export default function SystemStatusGif({
     ? compact
       ? 'max-h-40 lg:w-40 xl:w-48'
       : 'max-h-[65vh] lg:w-72 xl:w-96'
-    : side
+    : fullWidth
       ? compact
-        ? 'max-h-20 max-w-full lg:w-20 lg:shrink-0'
-        : 'max-h-32 max-w-full lg:w-28 lg:shrink-0 xl:w-36'
-      : compact
-        ? 'mx-auto max-h-24 w-auto max-w-full'
-        : 'mx-auto max-h-44 w-auto max-w-full';
+        ? 'w-full max-h-[min(8rem,20dvh)]'
+        : 'w-full max-h-[min(14rem,25dvh)]'
+      : side
+        ? compact
+          ? 'max-h-20 max-w-full lg:w-20 lg:shrink-0'
+          : 'max-h-32 max-w-full lg:w-28 lg:shrink-0 xl:w-36'
+        : compact
+          ? 'mx-auto max-h-24 w-auto max-w-full'
+          : 'mx-auto max-h-44 w-auto max-w-full';
 
-  return (
+  const image = (
     <img
       src={url}
       alt={`Status animation: ${title}`}
       onError={() => setGifFailed(true)}
-      className={`rounded-lg object-contain ${sizing}`}
+      className={`block object-contain ${fullWidth ? '' : 'rounded-lg'} ${sizing}`}
     />
+  );
+
+  if (!outside) return image;
+
+  return (
+    <span
+      className={`status-gif-rim inline-block rounded-lg ${rimClassName}`}
+    >
+      {image}
+    </span>
   );
 }
