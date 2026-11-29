@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const stripSource = readFileSync(
+  new URL('./components/TimetableStatusStrip.tsx', import.meta.url),
+  'utf8',
+);
+
+test('status strip renders compact workload and flag chips', () => {
+  for (const token of [
+    'TimetableStatusStripProps',
+    'workload: TimetableWorkloadCounts | null',
+    'missingSlots: number | null',
+    'hiddenElectives: number',
+    'onOpenCoverage',
+    'onOpenWorkload',
+    'Workload:',
+    'on track',
+    'no load',
+    'slots not plotted',
+    'elective fields hidden',
+    'aria-label="Workload summary"',
+    'aria-label="Prospectus coverage"',
+    'flex-wrap',
+    'min-h-8',
+    'text-xs',
+  ]) {
+    assert.ok(stripSource.includes(token), `missing ${token}`);
+  }
+
+  for (const token of ['border-2', 'py-3', 'text-sm font-semibold']) {
+    assert.equal(stripSource.includes(token), false, `still contains ${token}`);
+  }
+});
