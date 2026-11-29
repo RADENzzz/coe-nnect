@@ -33,3 +33,24 @@ test('status strip renders compact workload and flag chips', () => {
     assert.equal(stripSource.includes(token), false, `still contains ${token}`);
   }
 });
+
+test('workload panel keeps detail out of the grid', () => {
+  const panelSource = readFileSync(
+    new URL('./components/WorkloadPanel.tsx', import.meta.url),
+    'utf8',
+  );
+
+  for (const token of [
+    'WorkloadPanelProps',
+    'summary: TimetableWorkloadSummary | null',
+    'role="dialog"',
+    'aria-modal="true"',
+    'aria-label="Faculty workload"',
+    'createPortal',
+    'Needs review',
+    'Workload report',
+    'reports/workload',
+  ]) {
+    assert.ok(panelSource.includes(token), `missing ${token}`);
+  }
+});
