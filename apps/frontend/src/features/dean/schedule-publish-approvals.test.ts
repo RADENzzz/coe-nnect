@@ -8,12 +8,13 @@ const read = (path: string) =>
 test('Dean page decides publish requests only through the approval workspace', () => {
   const source = read('apps/frontend/src/features/dean/DeanApprovalsPage.tsx');
 
-  // Direct publish stays forbidden and IDP stays manual.
+  // Direct publish stays forbidden; IDP is automatic with a manual replay.
   assert.match(source, /type BatchAction = 'finalize' \| 'unfinalize-published'/);
   assert.doesNotMatch(source, /BatchAction[^;]*'publish'/);
   assert.doesNotMatch(source, /action === 'publish'/);
   assert.doesNotMatch(source, /Publish \{selectedFinalizedCount\}/);
   assert.match(source, /sendActiveTermToIdp/);
+  assert.match(source, /Send to IDP/);
   assert.match(source, /feedback\.success\(/);
   assert.doesNotMatch(source, /const \[publishDecisionError, setPublishDecisionError\]/);
 

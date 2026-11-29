@@ -26,4 +26,6 @@ test('Dean approval drawer owns all three request decisions', () => {
   assert.match(source, /if \(!remarks\.trim\(\)\) return;|Rejection remarks are required/);
   assert.doesNotMatch(source, /window\.alert|window\.confirm|window\.prompt/);
   assert.doesNotMatch(source, /respondToPublishRequest\([^)]*'published'/);
+  assert.match(source, /queued for IDP automatically/);
+  assert.doesNotMatch(source, /Send to IDP remains a separate manual step/);
 });

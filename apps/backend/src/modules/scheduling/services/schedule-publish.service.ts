@@ -1,6 +1,8 @@
 import {
   BadRequestException,
   ForbiddenException,
+  forwardRef,
+  Inject,
   Injectable,
   Logger,
   NotFoundException,
@@ -21,6 +23,8 @@ import { RecipientsService } from '../../notifications/recipients.service';
 import { SupabaseService } from '../../../database/supabase.service';
 import { loadDeptLabel } from '../../notifications/notification-context';
 import { TermPublishedVersionService } from './term-published-version.service';
+import { IdpSchedulePublisherService } from '../../idp/idp-schedule-publisher.service';
+import { TERM_CODE_PATTERN } from '../../idp/term-code';
 
 const REQUEST_STATUSES: SchedulePublishRequestStatus[] = [
   'pending',
@@ -33,8 +37,8 @@ const REQUEST_STATUSES: SchedulePublishRequestStatus[] = [
  * Dean-approved publication flow for finalized schedule entries.
  *
  * A finalized entry is not public until the Dean approves a request filed
- * here. Only the approval path may move the entry to Published; IDP remains a
- * separate manual Dean action.
+ * here. Approval publishes locally, then queues the term-wide schedule for
+ * IDP. The Dean's manual Send to IDP action remains as a replay/fallback.
  */
 @Injectable()
 export class SchedulePublishService {
@@ -52,6 +56,8 @@ export class SchedulePublishService {
     private readonly supabase: SupabaseService,
     private readonly publishedVersions: TermPublishedVersionService,
     private readonly dataSource: DataSource,
+    @Inject(forwardRef(() => IdpSchedulePublisherService))
+    private readonly idpPublisher: IdpSchedulePublisherService,
   ) {}
 
   async create(
@@ -261,7 +267,44 @@ export class SchedulePublishService {
       );
     }
 
+    if (dto.action === 'approve') {
+      await this.queueIdpPublish(schedule);
+    }
+
     return saved;
+  }
+
+  /**
+   * Queue the term-wide schedule after the local decision is durable. IDP is
+   * best-effort: a cold or unreachable integration must not undo an approval.
+   */
+  private async queueIdpPublish(schedule: Schedule): Promise<void> {
+    const schoolYear = String(schedule.term?.schoolYear ?? '').trim();
+    const semester = String(schedule.term?.semester ?? '').trim();
+    const termCode = schoolYear && semester ? `${schoolYear}-${semester}` : '';
+
+    if (!TERM_CODE_PATTERN.test(termCode)) {
+      this.logger.warn(
+        `Skipping automatic IDP publish for schedule ${schedule.scheduleId}: ` +
+          `term code '${termCode || 'missing'}' is not usable.`,
+      );
+      return;
+    }
+
+    try {
+      const result = await this.idpPublisher.publishTerm(termCode);
+      if (result.attempted && !result.delivered) {
+        this.logger.warn(
+          `IDP publish ${termCode} was queued but not delivered: ` +
+            `${result.error ?? result.status ?? 'unknown outcome'}.`,
+        );
+      }
+    } catch (err) {
+      this.logger.warn(
+        `Automatic IDP publish failed for ${termCode}: ` +
+          `${(err as Error).message}`,
+      );
+    }
   }
 
   /**
