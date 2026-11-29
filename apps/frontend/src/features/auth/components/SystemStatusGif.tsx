@@ -39,8 +39,8 @@ export default function SystemStatusGif({
       : 'max-h-[65vh] lg:w-72 xl:w-96'
     : fullWidth
       ? compact
-        ? 'w-full max-h-32'
-        : 'w-full max-h-56'
+        ? 'w-full max-h-[min(8rem,20dvh)]'
+        : 'w-full max-h-[min(14rem,25dvh)]'
       : side
         ? compact
           ? 'max-h-20 max-w-full lg:w-20 lg:shrink-0'

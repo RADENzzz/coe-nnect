@@ -23,8 +23,8 @@ test('status GIF renderer supports full-width and rimmed media', () => {
   assert.match(gif, /fullWidth\?: boolean/);
   assert.match(gif, /rimClassName\?: string/);
   assert.match(gif, /status-gif-rim/);
-  assert.match(gif, /w-full max-h-56/);
-  assert.match(gif, /w-full max-h-32/);
+  assert.match(gif, /w-full max-h-\[min\(14rem,25dvh\)\]/);
+  assert.match(gif, /w-full max-h-\[min\(8rem,20dvh\)\]/);
   assert.match(gif, /object-contain/);
   assert.match(gif, /if \(!url \|\| gifFailed\) return null;/);
 });
@@ -44,4 +44,9 @@ test('status GIF rim is a masked animated highlight with reduced-motion fallback
     css,
     /\.status-gif-rim::after[\s\S]*?animation: none !important/,
   );
+});
+
+test('status GIF rim keeps a static highlight without @property support', () => {
+  assert.match(css, /from var\(--status-gif-rim-angle, 0deg\)/);
+  assert.doesNotMatch(css, /from var\(--status-gif-rim-angle\)/);
 });

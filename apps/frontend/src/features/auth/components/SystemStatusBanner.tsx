@@ -268,7 +268,7 @@ export default function SystemStatusBanner() {
     <div className="fixed inset-0 z-[130] flex items-center justify-center p-4">
       {/* Backdrop — click to dismiss, only after the countdown. */}
       <div
-        className="absolute inset-0 bg-black/70 overlay-backdrop-blur-xs animate-backdrop-in"
+        className="absolute inset-0 bg-black/90 overlay-backdrop-blur-xs animate-backdrop-in"
         aria-hidden="true"
         onClick={() => {
           if (!locked) dismiss();
@@ -299,7 +299,7 @@ export default function SystemStatusBanner() {
           aria-labelledby="system-status-title"
           aria-describedby={message ? 'system-status-message' : undefined}
           tabIndex={-1}
-          className={`relative w-full max-w-lg overflow-hidden rounded-xl border bg-white shadow-2xl outline-none animate-dialog-pop ${theme.panel}`}
+          className={`relative flex w-full max-w-lg max-h-[calc(100dvh-2rem)] flex-col overflow-hidden rounded-xl border bg-white shadow-2xl outline-none animate-dialog-pop ${theme.panel}`}
         >
           <div
             className={`relative h-1.5 w-full overflow-hidden ${theme.accent}`}
@@ -308,7 +308,9 @@ export default function SystemStatusBanner() {
             <span className="absolute inset-0 -translate-x-full animate-accent-sweep bg-gradient-to-r from-transparent via-white/60 to-transparent" />
           </div>
 
-          {noticeBody}
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            {noticeBody}
+          </div>
 
           <div className="h-0.5 w-full bg-slate-100" aria-hidden="true">
             {locked && (

@@ -1361,7 +1361,7 @@ html.theme-transition .app-shell > div > main {
     border-radius: inherit;
     padding: 2px;
     background: conic-gradient(
-      from var(--status-gif-rim-angle),
+      from var(--status-gif-rim-angle, 0deg),
       transparent 0deg,
       transparent 18deg,
       currentColor 58deg,

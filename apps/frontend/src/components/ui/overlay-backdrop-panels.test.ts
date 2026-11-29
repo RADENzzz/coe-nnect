@@ -98,8 +98,25 @@ test('status banner scrim is dark enough to separate the modal and GIF', () => {
     'utf8',
   );
 
-  assert.match(source, /bg-black\/70/);
+  assert.match(source, /bg-black\/90/);
+  assert.doesNotMatch(source, /bg-black\/70/);
   assert.doesNotMatch(source, /bg-black\/40/);
+});
+
+test('status banner pins the close footer on short viewports', () => {
+  const source = readFileSync(
+    new URL('../../features/auth/components/SystemStatusBanner.tsx', import.meta.url),
+    'utf8',
+  );
+
+  assert.match(
+    source,
+    /max-h-\[calc\(100dvh-2rem\)\] flex-col overflow-hidden rounded-xl/,
+  );
+  assert.match(
+    source,
+    /<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">\s*\{noticeBody\}\s*<\/div>/,
+  );
 });
 
 test('status banner uses full-bleed bands and a rimmed outside GIF', () => {
