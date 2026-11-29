@@ -153,6 +153,37 @@ test('a subject shared by two programs exposes both program departments and uniq
   ]);
 });
 
+test('carries prospectus minutes into plot options', () => {
+  const options = buildPlotSubjectOptions(
+    [
+      {
+        subjectId: 's1',
+        subjectCode: 'CE 1',
+        title: 'Subject',
+        lectureUnits: 3,
+        labUnits: 1,
+      },
+    ],
+    [
+      {
+        subjectId: 's1',
+        programId: 'p1',
+        yearLevel: 1,
+        semester: '1st',
+        isActive: true,
+        lectureSessionsPerWeek: 2,
+        lectureMinutesPerSession: 90,
+        labSessionsPerWeek: 1,
+        labMinutesPerSession: 120,
+      },
+    ],
+    [{ programId: 'p1', deptId: 'd1', isActive: true }],
+  );
+
+  assert.equal(options[0].lectureMinutesPerSession, 90);
+  assert.equal(options[0].labMinutesPerSession, 120);
+});
+
 test('plot schedule department follows the acting department head', () => {
   assert.equal(
     resolvePlotScheduleDeptId('1', {

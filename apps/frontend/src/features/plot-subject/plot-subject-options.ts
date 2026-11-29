@@ -11,6 +11,8 @@ export interface SubjectOption {
   prospectusYears?: Array<{ yearLevel: number; semester: string }>;
   lectureSessionsPerWeek?: number;
   labSessionsPerWeek?: number;
+  lectureMinutesPerSession?: number;
+  labMinutesPerSession?: number;
 }
 
 export interface PlotSubjectCatalogRecord {
@@ -39,6 +41,8 @@ export interface PlotProspectusRow {
   isActive?: boolean;
   lectureSessionsPerWeek?: number;
   labSessionsPerWeek?: number;
+  lectureMinutesPerSession?: number;
+  labMinutesPerSession?: number;
 }
 
 export interface PlotSubjectFilter {
@@ -171,7 +175,9 @@ export function buildPlotSubjectOptions(
     const sessionRow = rows.find(
       (row) =>
         row.lectureSessionsPerWeek != null ||
-        row.labSessionsPerWeek != null,
+        row.labSessionsPerWeek != null ||
+        row.lectureMinutesPerSession != null ||
+        row.labMinutesPerSession != null,
     );
 
     options.push({
@@ -185,6 +191,8 @@ export function buildPlotSubjectOptions(
       prospectusYears,
       lectureSessionsPerWeek: sessionRow?.lectureSessionsPerWeek ?? 1,
       labSessionsPerWeek: sessionRow?.labSessionsPerWeek ?? 1,
+      lectureMinutesPerSession: sessionRow?.lectureMinutesPerSession,
+      labMinutesPerSession: sessionRow?.labMinutesPerSession,
     });
   }
 
