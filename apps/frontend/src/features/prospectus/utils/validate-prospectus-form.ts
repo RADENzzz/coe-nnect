@@ -8,10 +8,6 @@ export interface ProspectusFormValues {
   subjectId: string;
   yearLevel: string | number;
   semester: string;
-  lectureSessionsPerWeek: string | number;
-  lectureMinutesPerSession: string | number;
-  labSessionsPerWeek: string | number;
-  labMinutesPerSession: string | number;
 }
 
 function numberValue(value: string | number): number {
@@ -22,11 +18,6 @@ function numberValue(value: string | number): number {
 function inRange(value: string | number, min: number, max: number): boolean {
   const number = numberValue(value);
   return Number.isFinite(number) && number >= min && number <= max;
-}
-
-function isThirtyMinuteIncrement(value: string | number): boolean {
-  const number = numberValue(value);
-  return Number.isFinite(number) && number % 30 === 0;
 }
 
 /** Report every invalid prospectus field at once, in form order. */
@@ -46,40 +37,6 @@ export function validateProspectusForm(
   }
   if (!String(input.semester).trim()) {
     errors.push({ field: 'semester', message: 'Choose a semester.' });
-  }
-  if (!inRange(input.lectureSessionsPerWeek, 1, 5)) {
-    errors.push({
-      field: 'lectureSessionsPerWeek',
-      message: 'Lecture sessions must be between 1 and 5.',
-    });
-  }
-  if (!inRange(input.lectureMinutesPerSession, 30, 240)) {
-    errors.push({
-      field: 'lectureMinutesPerSession',
-      message: 'Lecture minutes must be between 30 and 240.',
-    });
-  } else if (!isThirtyMinuteIncrement(input.lectureMinutesPerSession)) {
-    errors.push({
-      field: 'lectureMinutesPerSession',
-      message: 'Lecture minutes must be in 30-minute increments.',
-    });
-  }
-  if (!inRange(input.labSessionsPerWeek, 1, 3)) {
-    errors.push({
-      field: 'labSessionsPerWeek',
-      message: 'Lab sessions must be between 1 and 3.',
-    });
-  }
-  if (!inRange(input.labMinutesPerSession, 60, 300)) {
-    errors.push({
-      field: 'labMinutesPerSession',
-      message: 'Lab minutes must be between 60 and 300.',
-    });
-  } else if (!isThirtyMinuteIncrement(input.labMinutesPerSession)) {
-    errors.push({
-      field: 'labMinutesPerSession',
-      message: 'Lab minutes must be in 30-minute increments.',
-    });
   }
 
   return errors;
