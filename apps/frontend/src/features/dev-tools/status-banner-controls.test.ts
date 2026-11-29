@@ -16,15 +16,19 @@ test('dev tools labels the college secretary role correctly', () => {
 
 test('status card uses the shared severity and animation controls', () => {
   assert.match(source, /SEVERITY_OPTIONS/);
+  assert.match(source, /GIF_POSITION_OPTIONS/);
   assert.match(source, /TITLE_ANIMATION_OPTIONS/);
   assert.match(source, /TITLE_ANIMATION_CLASSES/);
   assert.match(source, /SEVERITY_THEMES/);
   assert.match(source, /\[gifUrl,\s*setGifUrl\]/);
+  assert.match(source, /\[gifPosition,\s*setGifPosition\]/);
   assert.match(source, /\[titleAnimation,\s*setTitleAnimation\]/);
   assert.match(source, /setGifUrl\(data\.gifUrl\)/);
+  assert.match(source, /setGifPosition\(data\.gifPosition\)/);
   assert.match(source, /setTitleAnimation\(data\.titleAnimation\)/);
   assert.match(source, /gifUrl,/);
-  assert.match(source, /titleAnimation,/);
+  assert.match(source, /gifPosition,\s*\n\s*titleAnimation,/);
+  assert.match(source, /gifPosition=\{gifPosition\}/);
 });
 
 test('GIF upload uses the global feedback popup and a GIF-only picker', () => {

@@ -39,6 +39,7 @@ import {
   STATUS_GIF_MAX_BYTES,
 } from '../../api/system-status-media.util';
 import {
+  GIF_POSITION_OPTIONS,
   SEVERITY_OPTIONS,
   SEVERITY_THEMES,
   TITLE_ANIMATION_CLASSES,
@@ -1333,6 +1334,7 @@ function SystemStatusCard() {
         title: title.trim(),
         message: message.trim() || null,
         gifUrl,
+        gifPosition,
         titleAnimation,
       }),
     onSuccess: (next) => {
@@ -1498,7 +1500,7 @@ function SystemStatusCard() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         <div>
           <label
             htmlFor="ss-animation"
@@ -1566,6 +1568,47 @@ function SystemStatusCard() {
           )}
           <p className="text-[10px] text-slate-400 mt-1">
             GIF only · max 8 MB · stored in the public status bucket.
+          </p>
+        </div>
+
+        <div>
+          <span className="block text-xs font-semibold text-slate-600 mb-1.5 uppercase tracking-wider">
+            GIF position
+          </span>
+          <div
+            role="radiogroup"
+            aria-label="GIF position"
+            className="grid grid-cols-2 gap-1.5 rounded-lg border border-slate-200 bg-slate-50 p-1"
+          >
+            {GIF_POSITION_OPTIONS.map((option) => {
+              const selected = gifPosition === option.value;
+              const disabled = isLoading || gifUploading;
+              return (
+                <label
+                  key={option.value}
+                  className={`flex items-center justify-center rounded-md px-2 py-2 text-xs font-semibold transition focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-1 ${
+                    selected
+                      ? 'bg-slate-900 text-white shadow-sm'
+                      : 'bg-white text-slate-600 hover:bg-slate-50'
+                  } ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
+                >
+                  <input
+                    type="radio"
+                    name="ss-gif-position"
+                    value={option.value}
+                    checked={selected}
+                    onChange={() => setGifPosition(option.value)}
+                    disabled={disabled}
+                    className="sr-only"
+                  />
+                  {option.label}
+                </label>
+              );
+            })}
+          </div>
+          <p className="text-[10px] text-slate-400 mt-1">
+            Left/right sit beside the text on large screens; phones show them
+            on top.
           </p>
         </div>
       </div>
