@@ -1,4 +1,5 @@
 import { AutoGenerateService } from '../src/modules/scheduling/services/auto-generate.service';
+import { expectedDurationKey } from '../src/modules/scheduling/services/prospectus-duration.util';
 
 describe('AutoGenerateService candidate mode', () => {
   const termId = '10';
@@ -328,26 +329,102 @@ describe('AutoGenerateService candidate mode', () => {
     };
   }
 
-  it('passes configured lecture block minutes to the solver instead of stale prospectus minutes', async () => {
+  it('passes prospectus lecture minutes to the solver instead of the configured fallback', async () => {
     const { service } = makeService({
       supabase: makeSupabaseWithTableData(solverProblemTableData),
+      skipBuildSolverProblemStub: true,
+    });
+
+    const problem = await (service as any).buildSolverProblem(termId, deptId);
+
+    expect(problem.prospectus[0].lecture_minutes_per_session).toBe(90);
+  });
+
+  it('passes prospectus lab minutes to the solver instead of the configured fallback', async () => {
+    const { service } = makeService({
+      supabase: makeSupabaseWithTableData(solverProblemTableData),
+      skipBuildSolverProblemStub: true,
+    });
+
+    const problem = await (service as any).buildSolverProblem(termId, deptId);
+
+    expect(problem.prospectus[0].lab_minutes_per_session).toBe(120);
+  });
+
+  it('falls back to configured durations when prospectus minutes are invalid', async () => {
+    const tableData = {
+      ...solverProblemTableData,
+      prospectus: [
+        {
+          ...solverProblemTableData.prospectus[0],
+          lecture_minutes_per_session: 95,
+          lab_minutes_per_session: 330,
+        },
+      ],
+    };
+    const { service } = makeService({
+      supabase: makeSupabaseWithTableData(tableData),
       skipBuildSolverProblemStub: true,
     });
 
     const problem = await (service as any).buildSolverProblem(termId, deptId);
 
     expect(problem.prospectus[0].lecture_minutes_per_session).toBe(60);
+    expect(problem.prospectus[0].lab_minutes_per_session).toBe(180);
   });
 
-  it('passes configured lab split minutes to the solver instead of stale prospectus minutes', async () => {
+  it('uses the first prospectus row when duplicate rows disagree on minutes', async () => {
+    const tableData = {
+      ...solverProblemTableData,
+      prospectus: [
+        ...solverProblemTableData.prospectus,
+        {
+          ...solverProblemTableData.prospectus[0],
+          prospectus_id: 'pros-2',
+          lecture_minutes_per_session: 150,
+          lab_minutes_per_session: 180,
+        },
+      ],
+    };
     const { service } = makeService({
-      supabase: makeSupabaseWithTableData(solverProblemTableData),
+      supabase: makeSupabaseWithTableData(tableData),
       skipBuildSolverProblemStub: true,
     });
 
     const problem = await (service as any).buildSolverProblem(termId, deptId);
 
-    expect(problem.prospectus[0].lab_minutes_per_session).toBe(180);
+    expect(problem.prospectus[0].lecture_minutes_per_session).toBe(90);
+    expect(problem.prospectus[0].lab_minutes_per_session).toBe(120);
+  });
+
+  it('validates candidates against the expected durations derived from the problem', async () => {
+    const { service } = makeService();
+    jest.spyOn(service as any, 'buildSolverProblem').mockResolvedValue({
+      prospectus: [
+        {
+          subjectId: 'sub-1',
+          lecture_minutes_per_session: 90,
+          lab_minutes_per_session: 120,
+        },
+      ],
+      config: { lectureBlockMinutes: 60, labSplitHours: 3 },
+    });
+    const validation = jest
+      .spyOn(service as any, 'validateGeneratedSchedule')
+      .mockResolvedValue({ hardFailures: [], softWarnings: [] });
+
+    await service.autoGenerate(termId, deptId, userId, {
+      candidateCount: 2,
+    } as any);
+
+    expect(validation).toHaveBeenCalled();
+    const expectedDurations = validation.mock.calls[0][4] as Map<string, number>;
+    expect(expectedDurations.get(expectedDurationKey('sub-1', 'lecture'))).toBe(
+      90,
+    );
+    expect(
+      expectedDurations.get(expectedDurationKey('sub-1', 'laboratory')),
+    ).toBe(120);
   });
 
   it('does not delete or insert schedule rows in candidate mode', async () => {

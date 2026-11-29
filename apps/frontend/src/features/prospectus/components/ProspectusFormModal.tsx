@@ -152,7 +152,7 @@ const EMPTY_FORM: FormState = {
   yearLevel: 1,
   semester: '',
   lectureSessionsPerWeek: 1,
-  lectureMinutesPerSession: 90,
+  lectureMinutesPerSession: 60,
   labSessionsPerWeek: 1,
   labMinutesPerSession: 180,
 };
@@ -251,7 +251,7 @@ export default function ProspectusFormModal({
       const next = { ...p };
       if (lec > 0 && !p.lectureMinutesPerSession) {
         next.lectureSessionsPerWeek = lec >= 3 ? 2 : 1;
-        next.lectureMinutesPerSession = 90;
+        next.lectureMinutesPerSession = 60;
       }
       if (lab > 0 && !p.labMinutesPerSession) {
         next.labSessionsPerWeek = lab >= 2 ? 2 : 1;
@@ -273,7 +273,7 @@ export default function ProspectusFormModal({
         yearLevel: editing.yearLevel,
         semester: editing.semester,
         lectureSessionsPerWeek: editing.lectureSessionsPerWeek ?? 1,
-        lectureMinutesPerSession: editing.lectureMinutesPerSession ?? 90,
+        lectureMinutesPerSession: editing.lectureMinutesPerSession ?? 60,
         labSessionsPerWeek: editing.labSessionsPerWeek ?? 1,
         labMinutesPerSession: editing.labMinutesPerSession ?? 180,
       });
@@ -494,7 +494,7 @@ export default function ProspectusFormModal({
       yearLevel: form.yearLevel,
       semester: form.semester,
       lectureSessionsPerWeek: hasLecture ? form.lectureSessionsPerWeek : 1,
-      lectureMinutesPerSession: hasLecture ? form.lectureMinutesPerSession : 90,
+      lectureMinutesPerSession: hasLecture ? form.lectureMinutesPerSession : 60,
       labSessionsPerWeek: hasLab ? form.labSessionsPerWeek : 1,
       labMinutesPerSession: hasLab ? form.labMinutesPerSession : 180,
     };
@@ -516,7 +516,7 @@ export default function ProspectusFormModal({
         form.yearLevel !== editing.yearLevel ||
         form.semester !== editing.semester ||
         form.lectureSessionsPerWeek !== (editing.lectureSessionsPerWeek ?? 1) ||
-        form.lectureMinutesPerSession !== (editing.lectureMinutesPerSession ?? 90) ||
+        form.lectureMinutesPerSession !== (editing.lectureMinutesPerSession ?? 60) ||
         form.labSessionsPerWeek !== (editing.labSessionsPerWeek ?? 1) ||
         form.labMinutesPerSession !== (editing.labMinutesPerSession ?? 180)
       );
@@ -1253,19 +1253,19 @@ function ScheduleStep({
             <FormField
               label="Minutes / session"
               error={fieldErrors.lectureMinutesPerSession}
-              hint="30 to 240 (typically 90)"
+              hint="30 to 240, in 30-minute steps (typically 60)"
             >
               <input
                 type="number"
                 min={30}
                 max={240}
-                step={15}
+                step={30}
                 id="lectureMinutesPerSession"
                 value={form.lectureMinutesPerSession}
                 onChange={(e) => {
                   setForm((p) => ({
                     ...p,
-                    lectureMinutesPerSession: Number(e.target.value) || 90,
+                    lectureMinutesPerSession: Number(e.target.value) || 60,
                   }));
                   setFieldErrors((fe) => ({
                     ...fe,

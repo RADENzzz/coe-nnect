@@ -26,6 +26,7 @@ interface Props {
   togglePending?: boolean;
   duplicatePending?: boolean;
   onEditPlacement: () => void;
+  onEditSchedule?: () => void;
   onEditSubject: () => void;
   onFillSlot: () => void;
   onDuplicateSlot: () => void;
@@ -65,6 +66,7 @@ export default function ProspectusDetailPanel({
   togglePending = false,
   duplicatePending = false,
   onEditPlacement,
+  onEditSchedule,
   onEditSubject,
   onFillSlot,
   onDuplicateSlot,
@@ -273,6 +275,15 @@ export default function ProspectusDetailPanel({
         <div className="p-3 border-t border-surface-variant bg-surface-container-low flex flex-wrap items-center gap-2 shrink-0">
           {canWrite ? (
             <>
+              <button
+                type="button"
+                onClick={onEditSchedule}
+                disabled={!onEditSchedule}
+                className="w-full px-4 py-2 text-xs font-semibold bg-primary text-on-primary hover:opacity-90 transition rounded-lg flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <Icon name="schedule" size={14} />
+                Edit schedule
+              </button>
               {isPlaceholder ? (
                 <>
                   <button
@@ -402,7 +413,7 @@ function ScheduleTab({
   const hasLecture = (entry.subject?.lectureUnits ?? 0) > 0;
   const hasLab = (entry.subject?.labUnits ?? 0) > 0;
   const lecSessions = draft.lectureSessionsPerWeek;
-  const lecMinutes = entry.lectureMinutesPerSession ?? 90;
+  const lecMinutes = entry.lectureMinutesPerSession ?? 60;
   const labSessions = draft.labSessionsPerWeek;
   const labMinutes = entry.labMinutesPerSession ?? 180;
   const lecHours = (lecSessions * lecMinutes) / 60;

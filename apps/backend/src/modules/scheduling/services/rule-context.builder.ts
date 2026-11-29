@@ -16,6 +16,12 @@ import {
   type SubjectRestrictionContext,
   type ApprovedFacultyRequestContext,
 } from '@coe-nnect/constraint-rules';
+import {
+  resolveLabMinutes,
+  resolveLectureMinutes,
+  selectDurationRow,
+  type DurationRow,
+} from './prospectus-duration.util';
 
 export interface BuildContextInput {
   termId: string;
@@ -29,6 +35,11 @@ export interface BuildContextInput {
   startTime: string;
   endTime: string;
   loadType?: 'lecture' | 'laboratory' | 'other';
+  /**
+   * Expected block duration in minutes. A positive finite value wins over
+   * prospectus and stored schedule durations.
+   */
+  expectedDurationMinutes?: number;
   excludeScheduleId?: string;
   excludeScheduleIds?: string[];
   /** Request-scoped memoization for repeated lookups within one draft load. */
@@ -56,6 +67,10 @@ export interface RuleContextCache {
   subjectRestrictions: Map<string, Promise<SubjectRestrictionContext[]>>;
   approvedRequests: Map<string, Promise<ApprovedFacultyRequestContext[]>>;
   config: Promise<SchedulingConfig> | null;
+  /** Active prospectus rows keyed by subject id. */
+  durationRows: Map<string, Promise<DurationRow[]>>;
+  /** Stored duration in minutes keyed by excluded schedule id. */
+  existingDurations: Map<string, Promise<number | null>>;
 }
 
 export function createRuleContextCache(): RuleContextCache {
@@ -70,6 +85,8 @@ export function createRuleContextCache(): RuleContextCache {
     subjectRestrictions: new Map(),
     approvedRequests: new Map(),
     config: null,
+    durationRows: new Map(),
+    existingDurations: new Map(),
   };
 }
 
@@ -83,6 +100,39 @@ function memoize<T>(
   const pending = load();
   cache?.set(key, pending);
   return pending;
+}
+
+function isPositiveFiniteMinutes(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0;
+}
+
+function isLabLoadType(loadType: unknown): boolean {
+  const normalized = String(loadType ?? '')
+    .trim()
+    .toLowerCase();
+  return normalized === 'lab' || normalized === 'laboratory';
+}
+
+function parseClockMinutes(value: unknown): number | null {
+  if (typeof value !== 'string') return null;
+  const match = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(value.trim());
+  if (!match) return null;
+  const minutes = Number(match[2]);
+  if (minutes > 59) return null;
+  return Number(match[1]) * 60 + minutes;
+}
+
+/** Returns a fresh config so request-scoped overrides never touch the cache. */
+function configWithDuration(
+  config: SchedulingConfig,
+  loadType: unknown,
+  minutes: number | null | undefined,
+): SchedulingConfig {
+  const cloned = { ...config };
+  if (!isPositiveFiniteMinutes(minutes)) return cloned;
+  if (isLabLoadType(loadType)) cloned.labSplitHours = minutes / 60;
+  else cloned.lectureBlockMinutes = minutes;
+  return cloned;
 }
 
 @Injectable()
@@ -148,6 +198,16 @@ export class RuleContextBuilder {
       startTime: input.startTime,
       endTime: input.endTime,
     };
+    const durationMinutes = await this.resolveDurationMinutes(
+      input,
+      config,
+      input.cache,
+    );
+    const ruleConfig = configWithDuration(
+      config,
+      input.loadType,
+      durationMinutes,
+    );
 
     return {
       termId: input.termId,
@@ -163,7 +223,7 @@ export class RuleContextBuilder {
       minorBlocks,
       subjectRestrictions,
       approvedFacultyRequests,
-      config,
+      config: ruleConfig,
       excludeScheduleId: input.excludeScheduleId,
 
       // ── External room (2026-10-15) ──
@@ -178,6 +238,116 @@ export class RuleContextBuilder {
 
   private get db() {
     return this.supabase.getAdminClient();
+  }
+
+  /**
+   * Duration precedence: explicit input > stored duration of an edited block >
+   * active prospectus minutes > scheduling settings.
+   */
+  private async resolveDurationMinutes(
+    input: BuildContextInput,
+    config: SchedulingConfig,
+    cache?: RuleContextCache,
+  ): Promise<number | null> {
+    if (isPositiveFiniteMinutes(input.expectedDurationMinutes)) {
+      return input.expectedDurationMinutes;
+    }
+
+    if (input.excludeScheduleId) {
+      const storedMinutes = await this.loadExistingDuration(
+        input.excludeScheduleId,
+        cache,
+      );
+      if (storedMinutes != null) return storedMinutes;
+    }
+
+    const rows = await this.loadDurationRows(input.subjectId, cache);
+    const row = selectDurationRow(rows, { subjectId: input.subjectId });
+    const fallback = {
+      lectureMinutes: config.lectureBlockMinutes,
+      labMinutes: config.labSplitHours * 60,
+    };
+    return isLabLoadType(input.loadType)
+      ? resolveLabMinutes(row, fallback)
+      : resolveLectureMinutes(row, fallback);
+  }
+
+  private loadDurationRows(
+    subjectId: string,
+    cache?: RuleContextCache,
+  ): Promise<DurationRow[]> {
+    return memoize(cache?.durationRows, subjectId, async () => {
+      const { data: programs, error: programError } = await this.db
+        .from('program')
+        .select('program_id')
+        .eq('is_active', true);
+
+      if (programError) {
+        this.logger.warn(
+          `Failed to load active programs for duration resolution: ${programError.message}`,
+        );
+        return [];
+      }
+
+      const programIds = (programs ?? []).map((row) => String(row.program_id));
+      if (programIds.length === 0) return [];
+
+      const { data, error } = await this.db
+        .from('prospectus')
+        .select(
+          'prospectus_id, program_id, subject_id, year_level, semester, lecture_minutes_per_session, lab_minutes_per_session',
+        )
+        .eq('subject_id', subjectId)
+        .eq('is_active', true)
+        .in('program_id', programIds);
+
+      if (error) {
+        this.logger.warn(
+          `Failed to load prospectus durations for ${subjectId}: ${error.message}`,
+        );
+        return [];
+      }
+
+      return (data ?? []).map((row: any): DurationRow => ({
+        ...row,
+        prospectusId: row.prospectus_id ?? row.prospectusId,
+        subjectId: row.subject_id ?? row.subjectId,
+        programId: row.program_id ?? row.programId,
+        yearLevel: row.year_level ?? row.yearLevel,
+        semester: row.semester ?? null,
+        lectureMinutesPerSession:
+          row.lecture_minutes_per_session ?? row.lectureMinutesPerSession,
+        labMinutesPerSession:
+          row.lab_minutes_per_session ?? row.labMinutesPerSession,
+      }));
+    });
+  }
+
+  private loadExistingDuration(
+    scheduleId: string,
+    cache?: RuleContextCache,
+  ): Promise<number | null> {
+    return memoize(cache?.existingDurations, scheduleId, async () => {
+      const { data, error } = await this.db
+        .from('schedule')
+        .select('start_time, end_time')
+        .eq('schedule_id', scheduleId)
+        .maybeSingle();
+
+      if (error || !data) {
+        if (error) {
+          this.logger.warn(
+            `Failed to load stored duration for ${scheduleId}: ${error.message}`,
+          );
+        }
+        return null;
+      }
+
+      const start = parseClockMinutes((data as any).start_time);
+      const end = parseClockMinutes((data as any).end_time);
+      if (start == null || end == null || end <= start) return null;
+      return end - start;
+    });
   }
 
   private loadSubject(

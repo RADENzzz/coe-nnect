@@ -41,7 +41,7 @@ class ProspectusEntry(BaseModel):
     yearLevel: int
     semester: str
     lecture_sessions_per_week: int = 1
-    lecture_minutes_per_session: int = 90
+    lecture_minutes_per_session: int = 60
     lab_sessions_per_week: int = 1
     lab_minutes_per_session: int = 180
 

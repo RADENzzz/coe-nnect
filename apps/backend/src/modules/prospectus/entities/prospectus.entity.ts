@@ -48,7 +48,7 @@ export class Prospectus {
   @Column({
     name: 'lecture_minutes_per_session',
     type: 'smallint',
-    default: 90,
+    default: 60,
   })
   lectureMinutesPerSession: number;
 

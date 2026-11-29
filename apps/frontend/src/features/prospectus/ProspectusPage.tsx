@@ -27,7 +27,9 @@ import { ActiveBadge } from '../../components/ui/StatusBadge';
 import ProspectusFormModal from './components/ProspectusFormModal';
 import FillSlotModal from './components/FillSlotModal';
 import ProspectusDetailPanel from './components/ProspectusDetailPanel';
+import ProspectusScheduleModal from './components/ProspectusScheduleModal';
 import { useSemesterTypes } from '../../hooks/use-semester-types';
+import type { MeetingPatternPatch } from './utils/meeting-pattern';
 import {
   buildSessionsPerWeekPatch,
   formatSessionsPerWeek,
@@ -57,6 +59,9 @@ export default function ProspectusPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<ProspectusRecord | null>(null);
   const [fillTarget, setFillTarget] = useState<ProspectusRecord | null>(null);
+  const [scheduleTarget, setScheduleTarget] = useState<ProspectusRecord | null>(
+    null,
+  );
   const [deleteTarget, setDeleteTarget] = useState<ProspectusRecord | null>(
     null,
   );
@@ -414,6 +419,14 @@ export default function ProspectusPage() {
       ),
   });
 
+  // The focused modal owns the user feedback for this mutation; keep the
+  // invalidation here so timetable plot options never stay stale.
+  const updateScheduleMutation = useMutation({
+    mutationFn: ({ id, patch }: { id: string; patch: MeetingPatternPatch }) =>
+      updateProspectus(id, patch),
+    onSuccess: () => invalidateAfterProspectusChange(),
+  });
+
   // ── Bulk action: activate/deactivate ALL visible (quick path) ──
   const handleBulkToggleAllVisible = async (activate: boolean) => {
     const candidates = filteredEntries.filter((e) => e.isActive !== activate);
@@ -583,6 +596,13 @@ export default function ProspectusPage() {
     setEditing(detailLive);
     handleCloseDetail();
     setModalOpen(true);
+  };
+
+  // Keep the drawer mounted behind the focused window so the refreshed
+  // pattern is visible as soon as the window closes.
+  const handleEditScheduleFromDetail = () => {
+    if (!detailLive || !canWrite) return;
+    setScheduleTarget(detailLive);
   };
 
   const handleEditSubjectFromDetail = () => {
@@ -1397,6 +1417,7 @@ export default function ProspectusPage() {
             duplicateSlotMutation.variables === detailLive.prospectusId
           }
           onEditPlacement={handleEditFromDetail}
+          onEditSchedule={handleEditScheduleFromDetail}
           onEditSubject={handleEditSubjectFromDetail}
           onFillSlot={handleFillSlotFromDetail}
           onDuplicateSlot={() => handleDuplicateSlot(detailLive)}
@@ -1455,6 +1476,17 @@ export default function ProspectusPage() {
           isPending={fillSlotMutation.isPending}
         />
       )}
+
+      {/* ── Focused meeting-pattern window ── */}
+      <ProspectusScheduleModal
+        open={!!scheduleTarget}
+        onClose={() => setScheduleTarget(null)}
+        entry={scheduleTarget}
+        canWrite={canWrite}
+        onSave={(id, patch) =>
+          updateScheduleMutation.mutateAsync({ id, patch }).then(() => undefined)
+        }
+      />
 
       {/* ── Copy from… modal ── */}
       {canWrite && (

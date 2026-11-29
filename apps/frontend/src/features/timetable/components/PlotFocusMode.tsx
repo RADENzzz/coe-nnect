@@ -22,6 +22,7 @@ import PlotSubjectModal, {
   type RoomOption,
   type SubjectOption,
 } from '../../plot-subject/PlotSubjectModal';
+import type { PlotDurationFallback } from '../../plot-subject/plot-subject-duration';
 import {
   PLOT_DRAG_MIME,
   type ExternalPlotDragPayload,
@@ -229,6 +230,8 @@ interface Props {
     subjectId: string;
     loadType: 'lecture' | 'laboratory' | 'other';
   }>;
+  /** Configured scheduling-setting fallback for invalid legacy prospectus minutes. */
+  durationFallback?: PlotDurationFallback;
 }
 
 /**
@@ -255,6 +258,7 @@ export default function PlotFocusMode({
   rooms,
   departments,
   existingCounts,
+  durationFallback,
 }: Props) {
   const qc = useQueryClient();
   const [search, setSearch] = useState('');
@@ -1206,6 +1210,7 @@ export default function PlotFocusMode({
           rooms={rooms}
           departments={departments}
           existingCounts={existingCounts}
+          durationFallback={durationFallback}
           presetSubjectId={preset.subjectId}
           presetSection={preset.section}
           presetFacultyId={preset.facultyId}

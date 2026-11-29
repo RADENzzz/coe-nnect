@@ -1537,7 +1537,7 @@ export class ProspectusPdfsService {
       slotLabel: params.slotLabel ?? null,
       isActive: true,
       lectureSessionsPerWeek: 1,
-      lectureMinutesPerSession: 90,
+      lectureMinutesPerSession: 60,
       labSessionsPerWeek: 1,
       labMinutesPerSession: 180,
     });
