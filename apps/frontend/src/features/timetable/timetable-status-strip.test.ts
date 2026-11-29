@@ -22,6 +22,7 @@ test('status strip renders compact workload and flag chips', () => {
     'elective fields hidden',
     'aria-label="Workload summary"',
     'aria-label="Prospectus coverage"',
+    'role="group"',
     'flex-wrap',
     'min-h-8',
     'text-xs',
@@ -48,6 +49,8 @@ test('workload panel keeps detail out of the grid', () => {
     'aria-label="Faculty workload"',
     'createPortal',
     'Faculty load',
+    'summary.total',
+    'reportPath',
     'Workload report',
     'reports/workload',
   ]) {
@@ -69,6 +72,7 @@ test('timetable page computes scoped workload from designations', () => {
     '!activeTerm',
     'schedules',
     'scopeDeptId',
+    'workloadScopeFaculty',
   ]) {
     assert.ok(pageSource.includes(token), `missing ${token}`);
   }
@@ -203,6 +207,9 @@ test('workload drawer lists every faculty load with colored hours', () => {
     'text-amber-700',
     'text-emerald-700',
     'text-slate-500',
+    "idle: 'text-slate-500'",
+    'Number.isInteger(value)',
+    'value.toFixed(1)',
     'overflow-y-auto',
     'Workload report',
   ]) {

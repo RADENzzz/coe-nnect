@@ -34,6 +34,7 @@ export default function TimetableStatusStrip({
 
   return (
     <div
+      role="group"
       className="mb-3 flex flex-wrap items-center gap-2"
       aria-label="Planning status"
       aria-busy={loading}
