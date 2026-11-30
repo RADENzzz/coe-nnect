@@ -36,6 +36,9 @@ describe('FacultyService.addQualifications', () => {
       subjectsRepo as any,
       createFakeRepository() as any,
       departments as any,
+      {
+        getSettingValue: jest.fn().mockResolvedValue(true),
+      } as any,
     );
   });
 

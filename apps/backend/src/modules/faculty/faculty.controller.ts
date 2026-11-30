@@ -235,8 +235,9 @@ export class FacultyController {
   async addUnavailability(
     @Param('id') id: string,
     @Body() dto: CreateFacultyUnavailabilityDto,
+    @Req() req: any,
   ) {
-    const data = await this.faculty.addUnavailability(id, dto);
+    const data = await this.faculty.addUnavailability(id, dto, req.profile);
     return { data };
   }
 
@@ -250,8 +251,14 @@ export class FacultyController {
     @Param('id') id: string,
     @Param('uid') uid: string,
     @Body() dto: UpdateFacultyUnavailabilityDto,
+    @Req() req: any,
   ) {
-    const data = await this.faculty.updateUnavailability(id, uid, dto);
+    const data = await this.faculty.updateUnavailability(
+      id,
+      uid,
+      dto,
+      req.profile,
+    );
     return { data };
   }
 
@@ -264,8 +271,13 @@ export class FacultyController {
   async removeUnavailability(
     @Param('id') id: string,
     @Param('uid') uid: string,
+    @Req() req: any,
   ) {
-    const data = await this.faculty.removeUnavailability(id, uid);
+    const data = await this.faculty.removeUnavailability(
+      id,
+      uid,
+      req.profile,
+    );
     return { data };
   }
 

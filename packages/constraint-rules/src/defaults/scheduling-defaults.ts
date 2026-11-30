@@ -23,6 +23,7 @@ export const SCHEDULING_SETTING_DEFAULTS = {
   lab_split_hours: 3,
   lecture_block_minutes: 60,
   end_hour_alignment_weight: 0,
+  dean_secretary_faculty_management_enabled: false,
 } as const;
 
 export type SchedulingSettingKey = keyof typeof SCHEDULING_SETTING_DEFAULTS;

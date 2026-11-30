@@ -27,7 +27,11 @@ import { CreateFacultyUnavailabilityDto } from './dto/create-faculty-unavailabil
 import { UpdateFacultyUnavailabilityDto } from './dto/update-faculty-unavailability.dto';
 import { DepartmentsService } from '../departments/departments.service';
 import { Department } from '../departments/entities/department.entity';
+import { SystemConfigService } from '../system-config/system-config.service';
 import type { FacultyStatusSummaryRow } from './dto/faculty-status-summary.dto';
+
+const FACULTY_MANAGEMENT_SWITCH_KEY =
+  'dean_secretary_faculty_management_enabled';
 
 function normalizeTime(t: string): string {
   return t.length === 5 ? `${t}:00` : t;
@@ -59,7 +63,33 @@ export class FacultyService {
     @InjectRepository(FacultyUnavailability)
     private readonly unavailabilityRepo: Repository<FacultyUnavailability>,
     private readonly departments: DepartmentsService,
+    private readonly config: SystemConfigService,
   ) {}
+
+  /**
+   * Dean/Secretary faculty management is opt-in. Department Heads keep their
+   * department-scoped access regardless of the switch; other roles are
+   * handled by the existing ownership checks.
+   */
+  private async assertFacultyManagementEnabled(
+    profile: User | undefined,
+  ): Promise<void> {
+    if (
+      profile?.role !== 'college_dean' &&
+      profile?.role !== 'college_secretary'
+    ) {
+      return;
+    }
+
+    const enabled = await this.config.getSettingValue(
+      FACULTY_MANAGEMENT_SWITCH_KEY,
+    );
+    if (enabled !== true) {
+      throw new ForbiddenException(
+        'Faculty management is disabled by system configuration.',
+      );
+    }
+  }
 
   private async assertOwnership(
     facultyId: string,
@@ -68,6 +98,8 @@ export class FacultyService {
     if (!profile) {
       throw new ForbiddenException('Not authenticated');
     }
+
+    await this.assertFacultyManagementEnabled(profile);
 
     const faculty = await this.findOne(facultyId);
 
@@ -114,6 +146,8 @@ export class FacultyService {
   }
 
   async create(dto: CreateFacultyDto, profile: User): Promise<Faculty> {
+    await this.assertFacultyManagementEnabled(profile);
+
     if (profile.role === 'department_head') {
       if (dto.deptId && String(dto.deptId) !== String(profile.deptId)) {
         throw new ForbiddenException(
@@ -744,8 +778,9 @@ export class FacultyService {
   async addUnavailability(
     facultyId: string,
     dto: CreateFacultyUnavailabilityDto,
+    profile: User,
   ): Promise<FacultyUnavailability> {
-    const faculty = await this.findOne(facultyId);
+    const faculty = await this.assertOwnership(facultyId, profile);
     await this.departments.assertDepartmentActive(faculty.deptId);
 
     if (dto.startTime >= dto.endTime) {
@@ -771,8 +806,9 @@ export class FacultyService {
     facultyId: string,
     unavailabilityId: string,
     dto: UpdateFacultyUnavailabilityDto,
+    profile: User,
   ): Promise<FacultyUnavailability> {
-    const faculty = await this.findOne(facultyId);
+    const faculty = await this.assertOwnership(facultyId, profile);
     await this.departments.assertDepartmentActive(faculty.deptId);
 
     const found = await this.unavailabilityRepo.findOne({
@@ -804,8 +840,9 @@ export class FacultyService {
   async removeUnavailability(
     facultyId: string,
     unavailabilityId: string,
+    profile: User,
   ): Promise<{ success: boolean }> {
-    const faculty = await this.findOne(facultyId);
+    const faculty = await this.assertOwnership(facultyId, profile);
     await this.departments.assertDepartmentActive(faculty.deptId);
 
     const found = await this.unavailabilityRepo.findOne({

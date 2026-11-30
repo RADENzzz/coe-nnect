@@ -153,6 +153,27 @@ async function deleteByTerm(
   }
 }
 
+/**
+ * Faculty management is default-off in production. Existing Dean browser
+ * workflows exercise qualification management, so the disposable E2E project
+ * opts in explicitly.
+ */
+async function ensureFacultyManagementSwitch(db: Db): Promise<void> {
+  const { error } = await db.from('scheduling_setting').upsert(
+    {
+      setting_key: 'dean_secretary_faculty_management_enabled',
+      value: true,
+      description: 'E2E: Dean/Secretary faculty management enabled.',
+    },
+    { onConflict: 'setting_key' },
+  );
+  if (error) {
+    throw new Error(
+      `Could not enable faculty management switch: ${error.message}`,
+    );
+  }
+}
+
 async function ensureDepartment(db: Db): Promise<string> {
   const existing = await findFirst(db, 'department', ['dept_id'], {
     dept_code: E2E_DATA.deptCode,
@@ -638,6 +659,7 @@ export async function seedE2eData(): Promise<E2eState> {
   await ensureSection(db, programId);
   await ensureProspectus(db, programId, subjectId);
   await clearTermWork(db, termId);
+  await ensureFacultyManagementSwitch(db);
 
   await ensureUser(db, {
     email: headEmail,

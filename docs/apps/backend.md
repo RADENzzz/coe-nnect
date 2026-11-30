@@ -107,6 +107,8 @@ All paths below are relative to `/api` unless noted. Role names are illustrative
 
 Deleting a subject removes its prospectus mappings, its unpublished (draft, review, finalized) schedule entries, and every faculty qualification that references it. Published schedule entries are kept for history and block the delete until they are moved back to draft.
 
+Faculty mutations are gated by the persisted boolean setting `dean_secretary_faculty_management_enabled` (default `false`). `FacultyService` rejects create, update, activate/deactivate, delete, qualification, preference, and unavailability changes for `college_dean` and `college_secretary` with HTTP 403 while the switch is off. `department_head` and `administrator` bypass the switch and retain their existing department-scoped/authorization checks. `SystemConfigService.getSettingValue()` reads a persisted boolean or falls back to the canonical default; the PATCH endpoint rejects non-boolean values for this key.
+
 ### Scheduling and approvals
 
 | Method | Path | Purpose |
