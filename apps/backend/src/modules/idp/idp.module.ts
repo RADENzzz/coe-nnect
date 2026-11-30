@@ -14,6 +14,7 @@ import { Term } from '../terms/entities/term.entity';
 import { User } from '../users/entities/user.entity';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { SchedulingModule } from '../scheduling/scheduling.module';
+import { SystemConfigModule } from '../system-config/system-config.module';
 import { IdpChangeRequestService } from './idp-change-request.service';
 import { IdpClientService } from './idp-client.service';
 import { IdpController, IdpSyncController } from './idp.controller';
@@ -64,6 +65,7 @@ import { IdpProcessedEvent } from './entities/idp-processed-event.entity';
       IdpChangeRequest,
     ]),
     forwardRef(() => SchedulingModule),
+    SystemConfigModule,
   ],
   controllers: [IdpController, IdpSyncController],
   providers: [

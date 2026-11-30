@@ -20,7 +20,14 @@ test('faculty page derives manage access from the system settings query', () => 
   assert.match(page, /canManageFaculty\(profile \?\? null, systemSettings\)/);
 });
 
-test('create and edit entry points refuse access when management is off', () => {
+test('every switch-gated role receives the disabled banner', () => {
+  const gate = slice(page, 'const switchGated =', 'const isForeign =');
+  assert.match(gate, /facultyManagementSwitchKey\(profile\?\.role\) !== null/);
+  const banner = slice(page, '{switchGated && (', '{/* ── Table ── */}');
+  assert.match(banner, /disabled in System Settings for your role/);
+});
+
+test('create and IDP refresh entry points refuse access when management is off', () => {
   const openCreate = slice(page, 'const openCreate =', 'const closeForm');
   assert.match(openCreate, /if \(!canManage\) return/);
   const openEdit = slice(page, 'const openEdit =', 'const closeForm');
@@ -31,6 +38,8 @@ test('create and edit entry points refuse access when management is off', () => 
     '{/* ── Banners ── */}',
   );
   assert.match(header, /canManage &&/);
+  assert.match(header, /Refresh from IDP/);
+  assert.match(header, /New Faculty/);
 });
 
 test('row actions become read-only when management is off', () => {

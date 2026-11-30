@@ -7,18 +7,25 @@ const page = readFileSync(
   'utf8',
 );
 
-test('System Settings declares the faculty management boolean field', () => {
+test('System Settings declares separate faculty management boolean fields', () => {
   assert.match(page, /type FieldType = 'time' \| 'number' \| 'boolean'/);
   assert.match(page, /title: 'Faculty Management'/);
   assert.match(page, /key: 'dean_secretary_faculty_management_enabled'/);
+  assert.match(page, /key: 'department_head_faculty_management_enabled'/);
+  assert.match(page, /label: 'Dean \/ Secretary faculty management'/);
+  assert.match(page, /label: 'Department Head faculty management'/);
   assert.match(page, /type: 'boolean'/);
-  assert.match(page, /Department Heads are unaffected/);
+  assert.match(
+    page,
+    /Department Heads are scoped to their own department when enabled/,
+  );
 });
 
 test('boolean settings render an accessible switch', () => {
   assert.match(page, /field\.type === 'boolean'/);
   assert.match(page, /role="switch"/);
   assert.match(page, /aria-checked/);
+  assert.match(page, /aria-label=\{field\.label\}/);
 });
 
 test('boolean settings save a real boolean payload', () => {

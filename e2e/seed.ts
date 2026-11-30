@@ -154,22 +154,29 @@ async function deleteByTerm(
 }
 
 /**
- * Faculty management is default-off in production. Existing Dean browser
- * workflows exercise qualification management, so the disposable E2E project
- * opts in explicitly.
+ * Faculty management switches are default-off in production. Existing browser
+ * workflows exercise qualification management as both Dean and Department
+ * Head, so the disposable E2E project opts both role groups in explicitly.
  */
-async function ensureFacultyManagementSwitch(db: Db): Promise<void> {
+async function ensureFacultyManagementSwitches(db: Db): Promise<void> {
   const { error } = await db.from('scheduling_setting').upsert(
-    {
-      setting_key: 'dean_secretary_faculty_management_enabled',
-      value: true,
-      description: 'E2E: Dean/Secretary faculty management enabled.',
-    },
+    [
+      {
+        setting_key: 'dean_secretary_faculty_management_enabled',
+        value: true,
+        description: 'E2E: Dean/Secretary faculty management enabled.',
+      },
+      {
+        setting_key: 'department_head_faculty_management_enabled',
+        value: true,
+        description: 'E2E: Department Head faculty management enabled.',
+      },
+    ],
     { onConflict: 'setting_key' },
   );
   if (error) {
     throw new Error(
-      `Could not enable faculty management switch: ${error.message}`,
+      `Could not enable faculty management switches: ${error.message}`,
     );
   }
 }
@@ -659,7 +666,7 @@ export async function seedE2eData(): Promise<E2eState> {
   await ensureSection(db, programId);
   await ensureProspectus(db, programId, subjectId);
   await clearTermWork(db, termId);
-  await ensureFacultyManagementSwitch(db);
+  await ensureFacultyManagementSwitches(db);
 
   await ensureUser(db, {
     email: headEmail,

@@ -41,6 +41,7 @@ const NUMBER_KEYS = new Set([
 
 const BOOLEAN_KEYS = new Set([
   'dean_secretary_faculty_management_enabled',
+  'department_head_faculty_management_enabled',
 ]);
 
 const TIME_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
