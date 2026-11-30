@@ -205,10 +205,12 @@ export default function PageHelpButton() {
       </button>
 
       {offerVisible && (tour || videoTutorial) && (
+        // The offer floats over page controls, so only its buttons should
+        // receive pointer events.
         <div
           role="region"
           aria-label="Page help offer"
-          className="absolute right-0 z-50 mt-2 w-[280px] max-w-[calc(100vw-1.5rem)] animate-fade-in rounded-lg border border-slate-200 bg-white p-3 shadow-xl"
+          className="pointer-events-none absolute right-0 z-50 mt-2 w-[280px] max-w-[calc(100vw-1.5rem)] animate-fade-in rounded-lg border border-slate-200 bg-white p-3 shadow-xl"
         >
           <div className="flex items-start gap-2">
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -231,7 +233,7 @@ export default function PageHelpButton() {
             <button
               type="button"
               onClick={dismissOffer}
-              className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100"
+              className="pointer-events-auto rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100"
             >
               Dismiss
             </button>
@@ -239,7 +241,7 @@ export default function PageHelpButton() {
               <button
                 type="button"
                 onClick={() => beginTour(tour.id)}
-                className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                className="pointer-events-auto rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
               >
                 Take tour
               </button>
@@ -248,7 +250,7 @@ export default function PageHelpButton() {
               <button
                 type="button"
                 onClick={openVideo}
-                className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-on-primary transition-opacity hover:opacity-90"
+                className="pointer-events-auto rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-on-primary transition-opacity hover:opacity-90"
               >
                 Watch video
               </button>
