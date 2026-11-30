@@ -57,7 +57,9 @@ describe('ApprovalsService', () => {
     uniq: jest.Mock;
     departmentHeadsOfSchedule: jest.Mock;
   };
+  let scheduleTable: jest.Mock;
   let scheduleGateUpdate: jest.Mock;
+  let scheduleDeleteEq: jest.Mock;
   let idpPublisher: { queue: jest.Mock; deliverQueued: jest.Mock };
 
   beforeEach(() => {
@@ -75,6 +77,11 @@ describe('ApprovalsService', () => {
       departmentHeadsOfSchedule: jest.fn(async () => []),
     };
     scheduleGateUpdate = jest.fn().mockResolvedValue({ data: null, error: null });
+    scheduleDeleteEq = jest.fn().mockResolvedValue({ data: null, error: null });
+    scheduleTable = jest.fn(() => ({
+      update: jest.fn(() => ({ eq: scheduleGateUpdate })),
+      delete: jest.fn(() => ({ eq: scheduleDeleteEq })),
+    }));
     idpPublisher = {
       queue: jest.fn(async (request: any) => ({
         item: { outboxId: '1', createdAt: new Date() },
@@ -84,9 +91,7 @@ describe('ApprovalsService', () => {
     };
     const supabase = {
       getAdminClient: () => ({
-        from: () => ({
-          update: () => ({ eq: scheduleGateUpdate }),
-        }),
+        from: scheduleTable,
       }),
     };
 
@@ -193,5 +198,19 @@ describe('ApprovalsService', () => {
 
     expect(requestRepo.save).not.toHaveBeenCalled();
     expect(dispatcher.dispatch).not.toHaveBeenCalled();
+  });
+
+  it('removes linked schedule rows when a faculty request is rejected', async () => {
+    await service.reject(
+      'req-1',
+      { remarks: 'Faculty member is unavailable' },
+      'user-target',
+    );
+
+    expect(scheduleTable).toHaveBeenCalledWith('schedule');
+    expect(scheduleDeleteEq).toHaveBeenCalledWith(
+      'pending_faculty_request_id',
+      'req-1',
+    );
   });
 });

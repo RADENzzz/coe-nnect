@@ -2,14 +2,31 @@ export interface Walkthrough {
   id: string;
   title: string;
   gif: string;
+  /** Same-origin MP4 shown inline when available; the GIF is the fallback. */
+  video?: string;
   steps: string[];
   duration?: string;
   category: 'getting-started' | 'scheduling' | 'workflow' | 'admin' | 'reports';
 }
 
 const GIF = (name: string) => `/help/gifs/${name}`;
+const VIDEO = (name: string) => `/help/videos/${name}`;
 
 export const WALKTHROUGHS: Walkthrough[] = [
+  {
+    id: 'dashboard-video',
+    title: 'Dashboard Video Tour',
+    gif: GIF('01-login-dashboard.GIF'),
+    video: VIDEO('Dashboard_Tutorial.mp4'),
+    duration: '55s',
+    category: 'getting-started',
+    steps: [
+      'See the active term, live clock, and four summary cards at a glance.',
+      'Check faculty workload, room sufficiency, and schedule progress.',
+      'Use Needs attention and Today to jump straight to the next decision.',
+      'Every card links to the planner, reports, or approvals.',
+    ],
+  },
   {
     id: 'login-dashboard',
     title: 'Login and Dashboard Tour',
