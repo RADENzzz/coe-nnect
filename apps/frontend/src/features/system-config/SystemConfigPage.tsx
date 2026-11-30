@@ -177,13 +177,19 @@ const GROUPS: FieldGroup[] = [
     title: 'Faculty Management',
     icon: 'manage_accounts',
     description:
-      'Dean and Secretary access to faculty add, edit, and delete. Department Heads are unaffected and keep department-scoped access.',
+      'Faculty add, edit, activation, delete, and child-record access. Each role group opts in independently.',
     fields: [
       {
         key: 'dean_secretary_faculty_management_enabled',
         label: 'Dean / Secretary faculty management',
         type: 'boolean',
         hint: 'Off by default. Enable to let the Dean and Secretary manage faculty records.',
+      },
+      {
+        key: 'department_head_faculty_management_enabled',
+        label: 'Department Head faculty management',
+        type: 'boolean',
+        hint: 'Off by default. Department Heads are scoped to their own department when enabled.',
       },
     ],
   },
@@ -496,6 +502,7 @@ export default function SystemConfigPage() {
                         <button
                           type="button"
                           role="switch"
+                          aria-label={field.label}
                           aria-checked={value === 'true'}
                           disabled={!isAdmin}
                           onClick={() =>

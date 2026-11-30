@@ -4,7 +4,8 @@ import { FacultyService } from '../src/modules/faculty/faculty.service';
 import type { CreateFacultyDto } from '../src/modules/faculty/dto/create-faculty.dto';
 import { createFakeRepository } from './fakes/repository.fake';
 
-const SWITCH_KEY = 'dean_secretary_faculty_management_enabled';
+const DEAN_SECRETARY_KEY = 'dean_secretary_faculty_management_enabled';
+const DEPARTMENT_HEAD_KEY = 'department_head_faculty_management_enabled';
 const BLOCKED_MESSAGE =
   'Faculty management is disabled by system configuration.';
 
@@ -17,8 +18,18 @@ const dean = { role: 'college_dean', deptId: null } as any;
 const secretary = { role: 'college_secretary', deptId: null } as any;
 const headInOwnDepartment = { role: 'department_head', deptId: '10' } as any;
 const headInOtherDepartment = { role: 'department_head', deptId: '99' } as any;
+const administrator = { role: 'administrator', deptId: null } as any;
 
-function createService(switchEnabled: boolean) {
+interface SwitchState {
+  deanSecretary: boolean;
+  departmentHead: boolean;
+}
+
+function createService(switches: SwitchState) {
+  const values: Record<string, boolean> = {
+    [DEAN_SECRETARY_KEY]: switches.deanSecretary,
+    [DEPARTMENT_HEAD_KEY]: switches.departmentHead,
+  };
   const facultyRepo = createFakeRepository(
     [{ facultyId: 'f1', deptId: '10' }],
     { idKey: 'facultyId' },
@@ -45,7 +56,7 @@ function createService(switchEnabled: boolean) {
     { idKey: 'unavailabilityId', autoId: true },
   );
   const config = {
-    getSettingValue: jest.fn().mockResolvedValue(switchEnabled),
+    getSettingValue: jest.fn(async (key: string) => values[key] ?? false),
   };
   const service = new (FacultyService as any)(
     facultyRepo,
@@ -59,6 +70,10 @@ function createService(switchEnabled: boolean) {
 
   return { service, facultyRepo, qualsRepo, unavailabilityRepo, config };
 }
+
+const off: SwitchState = { deanSecretary: false, departmentHead: false };
+const deanOn: SwitchState = { deanSecretary: true, departmentHead: false };
+const headOn: SwitchState = { deanSecretary: false, departmentHead: true };
 
 const createDto: CreateFacultyDto = {
   firstName: 'New',
@@ -74,19 +89,93 @@ const unavailabilityDto = {
   endTime: '11:00',
 };
 
-describe('FacultyService faculty-management switch', () => {
-  it('rejects a Dean qualification change when the switch is off', async () => {
-    const { service, config, qualsRepo } = createService(false);
+describe('FacultyService faculty-management switches', () => {
+  const mutations: Array<{
+    name: string;
+    call: (service: FacultyService, profile: any) => Promise<unknown>;
+  }> = [
+    { name: 'create', call: (s, p) => s.create(createDto, p) },
+    { name: 'update', call: (s, p) => s.update('f1', {}, p) },
+    { name: 'toggleActive', call: (s, p) => s.toggleActive('f1', p) },
+    { name: 'remove', call: (s, p) => s.remove('f1', p) },
+    {
+      name: 'addQualification',
+      call: (s, p) => s.addQualification('f1', { subjectId: '1' }, p),
+    },
+    {
+      name: 'addQualifications',
+      call: (s, p) => s.addQualifications('f1', qualificationDto, p),
+    },
+    {
+      name: 'updateQualification',
+      call: (s, p) => s.updateQualification('f1', 'q1', {}, p),
+    },
+    {
+      name: 'removeQualification',
+      call: (s, p) => s.removeQualification('f1', 'q1', p),
+    },
+    {
+      name: 'removeQualifications',
+      call: (s, p) => s.removeQualifications('f1', { qualIds: ['q1'] }, p),
+    },
+    {
+      name: 'addPreference',
+      call: (s, p) =>
+        s.addPreference(
+          'f1',
+          {
+            preferredDay: 'Mon',
+            preferredStartTime: '08:00',
+            preferredEndTime: '09:00',
+          },
+          p,
+        ),
+    },
+    {
+      name: 'updatePreference',
+      call: (s, p) => s.updatePreference('f1', 'p1', {}, p),
+    },
+    {
+      name: 'removePreference',
+      call: (s, p) => s.removePreference('f1', 'p1', p),
+    },
+    {
+      name: 'addUnavailability',
+      call: (s, p) =>
+        (s as any).addUnavailability('f1', unavailabilityDto, p),
+    },
+    {
+      name: 'updateUnavailability',
+      call: (s, p) =>
+        (s as any).updateUnavailability('f1', 'u1', { reason: 'blocked' }, p),
+    },
+    {
+      name: 'removeUnavailability',
+      call: (s, p) => (s as any).removeUnavailability('f1', 'u1', p),
+    },
+  ];
 
-    await expect(
-      service.addQualifications('f1', qualificationDto, dean),
-    ).rejects.toThrow(BLOCKED_MESSAGE);
-    expect(config.getSettingValue).toHaveBeenCalledWith(SWITCH_KEY);
-    expect(qualsRepo.rows).toEqual([]);
+  it.each(mutations)('blocks Dean $name when the switch is off', async ({ call }) => {
+    const { service, config } = createService(off);
+
+    await expect(call(service, dean)).rejects.toThrow(BLOCKED_MESSAGE);
+    expect(config.getSettingValue).toHaveBeenCalledWith(DEAN_SECRETARY_KEY);
   });
 
-  it('rejects a Secretary create when the switch is off', async () => {
-    const { service, facultyRepo } = createService(false);
+  it.each(mutations)(
+    'blocks Department Head $name when only the Dean switch is on',
+    async ({ call }) => {
+      const { service, config } = createService(deanOn);
+
+      await expect(call(service, headInOwnDepartment)).rejects.toThrow(
+        BLOCKED_MESSAGE,
+      );
+      expect(config.getSettingValue).toHaveBeenCalledWith(DEPARTMENT_HEAD_KEY);
+    },
+  );
+
+  it('blocks a Secretary create when the Dean/Secretary switch is off', async () => {
+    const { service, facultyRepo } = createService(off);
 
     await expect(service.create(createDto, secretary)).rejects.toThrow(
       BLOCKED_MESSAGE,
@@ -94,8 +183,47 @@ describe('FacultyService faculty-management switch', () => {
     expect(facultyRepo.rows).toHaveLength(1);
   });
 
-  it('still rejects a Department Head from another department when off', async () => {
-    const { service, config } = createService(false);
+  it('blocks a Department Head create when the Department Head switch is off', async () => {
+    const { service, facultyRepo } = createService(deanOn);
+
+    await expect(
+      service.create(createDto, headInOwnDepartment),
+    ).rejects.toThrow(BLOCKED_MESSAGE);
+    expect(facultyRepo.rows).toHaveLength(1);
+  });
+
+  it('allows a Dean when only the Dean/Secretary switch is on', async () => {
+    const { service, config, qualsRepo } = createService(deanOn);
+
+    const result = await service.addQualifications(
+      'f1',
+      qualificationDto,
+      dean,
+    );
+
+    expect(config.getSettingValue).toHaveBeenCalledWith(DEAN_SECRETARY_KEY);
+    expect(config.getSettingValue).not.toHaveBeenCalledWith(DEPARTMENT_HEAD_KEY);
+    expect(result.added).toBe(1);
+    expect(qualsRepo.rows).toHaveLength(1);
+  });
+
+  it('allows a Department Head when only the Department Head switch is on', async () => {
+    const { service, config, qualsRepo } = createService(headOn);
+
+    const result = await service.addQualifications(
+      'f1',
+      qualificationDto,
+      headInOwnDepartment,
+    );
+
+    expect(config.getSettingValue).toHaveBeenCalledWith(DEPARTMENT_HEAD_KEY);
+    expect(config.getSettingValue).not.toHaveBeenCalledWith(DEAN_SECRETARY_KEY);
+    expect(result.added).toBe(1);
+    expect(qualsRepo.rows).toHaveLength(1);
+  });
+
+  it('still rejects a Department Head from another department when on', async () => {
+    const { service } = createService(headOn);
 
     await expect(
       service.addQualifications(
@@ -104,62 +232,10 @@ describe('FacultyService faculty-management switch', () => {
         headInOtherDepartment,
       ),
     ).rejects.toThrow('You can only modify faculty in your own department.');
-    expect(config.getSettingValue).not.toHaveBeenCalled();
   });
 
-  it('allows a Department Head in their own department when off', async () => {
-    const { service, qualsRepo, config } = createService(false);
-
-    const result = await service.addQualifications(
-      'f1',
-      qualificationDto,
-      headInOwnDepartment,
-    );
-
-    expect(result.added).toBe(1);
-    expect(qualsRepo.rows).toHaveLength(1);
-    expect(config.getSettingValue).not.toHaveBeenCalled();
-  });
-
-  it('allows a Dean when the switch is on', async () => {
-    const { service, config, qualsRepo } = createService(true);
-
-    const result = await service.addQualifications(
-      'f1',
-      qualificationDto,
-      dean,
-    );
-
-    expect(config.getSettingValue).toHaveBeenCalledWith(SWITCH_KEY);
-    expect(result.added).toBe(1);
-    expect(qualsRepo.rows).toHaveLength(1);
-  });
-
-  it('blocks all local unavailability mutations when the switch is off', async () => {
-    const { service, config, unavailabilityRepo } = createService(false);
-
-    await expect(
-      (service as any).addUnavailability('f1', unavailabilityDto, dean),
-    ).rejects.toThrow(BLOCKED_MESSAGE);
-    await expect(
-      (service as any).updateUnavailability(
-        'f1',
-        'u1',
-        { reason: 'blocked' },
-        secretary,
-      ),
-    ).rejects.toThrow(BLOCKED_MESSAGE);
-    await expect(
-      (service as any).removeUnavailability('f1', 'u1', dean),
-    ).rejects.toThrow(BLOCKED_MESSAGE);
-
-    expect(config.getSettingValue).toHaveBeenCalledWith(SWITCH_KEY);
-    expect(unavailabilityRepo.rows).toHaveLength(1);
-    expect(unavailabilityRepo.rows[0].reason).toBeNull();
-  });
-
-  it('still scopes Department Head unavailability edits when the switch is off', async () => {
-    const { service, config } = createService(false);
+  it('still scopes Department Head unavailability edits when the switch is on', async () => {
+    const { service } = createService(headOn);
 
     await expect(
       (service as any).addUnavailability(
@@ -168,35 +244,36 @@ describe('FacultyService faculty-management switch', () => {
         headInOtherDepartment,
       ),
     ).rejects.toThrow('You can only modify faculty in your own department.');
-    expect(config.getSettingValue).not.toHaveBeenCalled();
   });
 
-  it('allows a Department Head in their own department to edit unavailability when off', async () => {
-    const { service, config, unavailabilityRepo } = createService(false);
+  it('allows unavailability edits for each role under its own switch', async () => {
+    const deanService = createService(deanOn);
+    const headService = createService(headOn);
 
-    const result = await (service as any).addUnavailability(
-      'f1',
-      unavailabilityDto,
-      headInOwnDepartment,
-    );
-
-    expect(result.source).toBe('local');
-    expect(unavailabilityRepo.rows).toHaveLength(2);
-    expect(config.getSettingValue).not.toHaveBeenCalled();
+    await expect(
+      (deanService.service as any).addUnavailability(
+        'f1',
+        unavailabilityDto,
+        dean,
+      ),
+    ).resolves.toMatchObject({ source: 'local' });
+    await expect(
+      (headService.service as any).addUnavailability(
+        'f1',
+        unavailabilityDto,
+        headInOwnDepartment,
+      ),
+    ).resolves.toMatchObject({ source: 'local' });
+    expect(deanService.unavailabilityRepo.rows).toHaveLength(2);
+    expect(headService.unavailabilityRepo.rows).toHaveLength(2);
   });
 
-  it('allows a Dean to edit unavailability when the switch is on', async () => {
-    const { service, config, unavailabilityRepo } = createService(true);
+  it('lets administrators bypass both switches', async () => {
+    const { service, config, facultyRepo } = createService(off);
 
-    const result = await (service as any).addUnavailability(
-      'f1',
-      unavailabilityDto,
-      dean,
-    );
-
-    expect(config.getSettingValue).toHaveBeenCalledWith(SWITCH_KEY);
-    expect(result.source).toBe('local');
-    expect(unavailabilityRepo.rows).toHaveLength(2);
+    await expect(service.create(createDto, administrator)).resolves.toBeDefined();
+    expect(config.getSettingValue).not.toHaveBeenCalled();
+    expect(facultyRepo.rows).toHaveLength(2);
   });
 
   it('passes the authenticated profile through every unavailability route', () => {

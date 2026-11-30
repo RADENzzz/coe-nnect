@@ -95,7 +95,7 @@ Here is the automatic schedule generator in action:
 
 Chat is available to `college_dean` and `department_head`. The `administrator` role can reach the service layer for maintenance but is filtered out of user-facing chat lists.
 
-Dean/Secretary faculty add, edit, activation, delete, and child-record management are controlled by the `dean_secretary_faculty_management_enabled` switch in System Settings. It defaults to off; the Dean or Secretary can turn it on there. Department Heads keep department-scoped faculty management regardless of the switch.
+Faculty add, edit, activation, delete, and child-record management are opt-in System Settings switches. `dean_secretary_faculty_management_enabled` controls the Dean and Secretary; `department_head_faculty_management_enabled` controls Department Heads. Both default to off. Department Heads remain scoped to their own department when their switch is enabled.
 
 ## Architecture
 

@@ -28,10 +28,8 @@ import { UpdateFacultyUnavailabilityDto } from './dto/update-faculty-unavailabil
 import { DepartmentsService } from '../departments/departments.service';
 import { Department } from '../departments/entities/department.entity';
 import { SystemConfigService } from '../system-config/system-config.service';
+import { assertFacultyManagementEnabled as assertSwitchEnabled } from '../../common/utils/faculty-management-access';
 import type { FacultyStatusSummaryRow } from './dto/faculty-status-summary.dto';
-
-const FACULTY_MANAGEMENT_SWITCH_KEY =
-  'dean_secretary_faculty_management_enabled';
 
 function normalizeTime(t: string): string {
   return t.length === 5 ? `${t}:00` : t;
@@ -66,29 +64,11 @@ export class FacultyService {
     private readonly config: SystemConfigService,
   ) {}
 
-  /**
-   * Dean/Secretary faculty management is opt-in. Department Heads keep their
-   * department-scoped access regardless of the switch; other roles are
-   * handled by the existing ownership checks.
-   */
+  /** Delegates to the shared opt-in guard used by faculty and IDP sync. */
   private async assertFacultyManagementEnabled(
     profile: User | undefined,
   ): Promise<void> {
-    if (
-      profile?.role !== 'college_dean' &&
-      profile?.role !== 'college_secretary'
-    ) {
-      return;
-    }
-
-    const enabled = await this.config.getSettingValue(
-      FACULTY_MANAGEMENT_SWITCH_KEY,
-    );
-    if (enabled !== true) {
-      throw new ForbiddenException(
-        'Faculty management is disabled by system configuration.',
-      );
-    }
+    await assertSwitchEnabled(profile, this.config);
   }
 
   private async assertOwnership(
