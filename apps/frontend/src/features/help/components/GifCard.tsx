@@ -82,6 +82,7 @@ export function GifCard({ title, gif, video, steps, duration, category }: Props)
               <video
                 src={video}
                 controls
+                loop
                 playsInline
                 preload="metadata"
                 aria-label={`${title} video tutorial`}

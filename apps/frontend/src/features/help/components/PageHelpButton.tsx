@@ -343,6 +343,7 @@ export default function PageHelpButton() {
               src={videoTutorial.src}
               controls
               autoPlay
+              loop
               playsInline
               preload="metadata"
               aria-label={videoTutorial.title}

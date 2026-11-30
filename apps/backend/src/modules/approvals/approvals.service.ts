@@ -3,6 +3,7 @@ import {
   NotFoundException,
   BadRequestException,
   ForbiddenException,
+  InternalServerErrorException,
   Logger,
   Optional,
 } from '@nestjs/common';
@@ -263,6 +264,12 @@ export class ApprovalsService {
       );
     }
 
+    if (status === 'rejected') {
+      // Rejecting a cross-department request withdraws the class the
+      // requesting department plotted with this department's faculty.
+      await this.removeLinkedScheduleRows(String(found.requestId));
+    }
+
     found.status = status;
     found.respondedBy = userId;
     found.respondedAt = new Date();
@@ -356,6 +363,33 @@ export class ApprovalsService {
       this.logger.warn(
         `IDP faculty-request queue failed for ${request.requestId}: ` +
           `${(err as Error)?.message ?? 'unknown error'}`,
+      );
+    }
+  }
+
+  /**
+   * F1b: rejecting a request withdraws every schedule row that was plotted
+   * against it. Do this before saving the rejection so a failed delete leaves
+   * the request pending and can be retried.
+   */
+  private async removeLinkedScheduleRows(requestId: string): Promise<void> {
+    try {
+      const { error } = await this.supabase
+        .getAdminClient()
+        .from('schedule')
+        .delete()
+        .eq('pending_faculty_request_id', requestId);
+
+      if (error) {
+        throw new Error(error.message);
+      }
+    } catch (err) {
+      this.logger.warn(
+        `F1b: failed to remove schedule rows for rejected request ` +
+          `${requestId}: ${(err as Error).message}`,
+      );
+      throw new InternalServerErrorException(
+        'Could not remove the linked schedule entries',
       );
     }
   }
