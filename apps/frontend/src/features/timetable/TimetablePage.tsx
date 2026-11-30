@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, useEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useSearchParams, Link } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import TimetableGrid from './components/TimetableGrid';
 import AgendaView from './views/AgendaView';
 import type {
@@ -59,9 +59,7 @@ import EmptyState from '../../components/feedback/EmptyState';
 import Icon from '../../components/ui/Icon';
 import Modal from '../../components/ui/Modal';
 import ConfirmDialog from '../../components/ui/ConfirmDialog';
-import RollingValue, {
-  RollingNumber,
-} from '../../components/ui/RollingValue';
+import RollingValue from '../../components/ui/RollingValue';
 import PlotSubjectModal from '../plot-subject/PlotSubjectModal';
 import PlotFocusMode from './components/PlotFocusMode';
 import ScheduleDetailDrawer from './components/ScheduleDetailDrawer';
@@ -99,6 +97,11 @@ import {
 import { fetchAllProspectus } from '../../api/prospectus.api';
 import { fetchPrograms } from '../../api/programs.api';
 import { buildPlotSubjectOptions } from '../plot-subject/plot-subject-options';
+import {
+  DEFAULT_PLOT_DURATION_FALLBACK,
+  type PlotDurationFallback,
+} from '../plot-subject/plot-subject-duration';
+import { fetchDesignations, fetchSettings } from '../../api/system-config.api';
 import VersionHistoryDrawer from './components/VersionHistoryDrawer';
 import VersionViewBanner from './components/VersionViewBanner';
 import VersionCompareModal from './components/VersionCompareModal';
@@ -111,6 +114,8 @@ import DraftComparePicker from './components/DraftComparePicker';
 import DeleteDraftModal from './components/DeleteDraftModal';
 import PublishedReuseConflictWorkspace from './components/PublishedReuseConflictWorkspace';
 import CoveragePanel from './components/CoveragePanel';
+import TimetableStatusStrip from './components/TimetableStatusStrip';
+import WorkloadPanel from './components/WorkloadPanel';
 import TimetableFilterBar from './components/TimetableFilterBar';
 import TimetableLegend from './components/TimetableLegend';
 import AutoGenerateButton, {
@@ -126,6 +131,10 @@ import {
   visibleUnresolvedElectives,
 } from './timetable-scope';
 import { DAY_MAP } from './utils/time.util';
+import {
+  summarizeTimetableWorkload,
+  type TimetableWorkloadSummary,
+} from './utils/timetable-workload';
 import { versionEntryToEntry } from './utils/version-entry.mapper';
 
 /** Normalize the drawer's published/history/live chip selection for the API. */
@@ -258,6 +267,7 @@ export default function TimetablePage({ readOnly = false }: Props) {
   const [editEntryId, setEditEntryId] = useState<string | null>(null);
   const [stackOpen, setStackOpen] = useState<ScheduleEntry[] | null>(null);
   const [coveragePanelOpen, setCoveragePanelOpen] = useState(false);
+  const [workloadPanelOpen, setWorkloadPanelOpen] = useState(false);
 
   const isDepartmentHead = profile?.role === 'department_head';
   const myDeptId = profile?.dept_id ? String(profile.dept_id) : '';
@@ -353,7 +363,8 @@ export default function TimetablePage({ readOnly = false }: Props) {
 
   useEffect(() => {
     if (!autoGenerating) {
-      setGenerationElapsedMs(0);
+      // Keep the measured duration while the generated options are open.
+      if (!autoCandidates) setGenerationElapsedMs(0);
       return;
     }
     const startedAt = Date.now();
@@ -362,7 +373,7 @@ export default function TimetablePage({ readOnly = false }: Props) {
       setGenerationElapsedMs(Date.now() - startedAt);
     }, 500);
     return () => clearInterval(interval);
-  }, [autoGenerating]);
+  }, [autoGenerating, autoCandidates]);
 
   const { data: prospectus = [] } = useQuery({
     queryKey: ['prospectus-all'],
@@ -546,6 +557,45 @@ export default function TimetablePage({ readOnly = false }: Props) {
     [plottableSubjects, prospectus, programs],
   );
 
+  const { data: settingsResponse } = useQuery({
+    queryKey: ['system-config'],
+    queryFn: fetchSettings,
+    enabled: !!user,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const plotDurationFallback = useMemo<PlotDurationFallback>(() => {
+    const settings = settingsResponse?.settings ?? [];
+    const defaults = settingsResponse?.defaults ?? {};
+    const findSetting = (key: string) =>
+      settings.find((setting) => setting.settingKey === key)?.value;
+
+    const toPositiveNumber = (value: unknown): number | null => {
+      if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+        return value;
+      }
+      if (typeof value === 'string' && value.trim() !== '') {
+        const parsed = Number(value);
+        if (Number.isFinite(parsed) && parsed > 0) return parsed;
+      }
+      return null;
+    };
+
+    const lectureMinutes =
+      toPositiveNumber(findSetting('lecture_block_minutes')) ??
+      toPositiveNumber(defaults.lecture_block_minutes) ??
+      DEFAULT_PLOT_DURATION_FALLBACK.lectureMinutes;
+    const labSplitHours =
+      toPositiveNumber(findSetting('lab_split_hours')) ??
+      toPositiveNumber(defaults.lab_split_hours) ??
+      DEFAULT_PLOT_DURATION_FALLBACK.labMinutes / 60;
+
+    return {
+      lectureMinutes,
+      labMinutes: labSplitHours * 60,
+    };
+  }, [settingsResponse]);
+
   const { data: pendingAutoGenerate, refetch: refetchPendingAutoGenerate } =
     useQuery({
       queryKey: ['pending-auto-generate', activeTerm?.termId, myDeptId],
@@ -583,6 +633,30 @@ export default function TimetablePage({ readOnly = false }: Props) {
     enabled: !!user,
     staleTime: 5 * 60 * 1000,
   });
+
+  const { data: designations = [] } = useQuery({
+    queryKey: ['designations'],
+    queryFn: fetchDesignations,
+    enabled: !!user,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const workloadScopeFaculty = useMemo(
+    () =>
+      scopeDeptId
+        ? faculty.filter((f) => String(f.deptId ?? '') === scopeDeptId)
+        : faculty,
+    [faculty, scopeDeptId],
+  );
+
+  const workloadSummary = useMemo<TimetableWorkloadSummary | null>(() => {
+    if (!activeTerm || !schedules || activeVersion) return null;
+    return summarizeTimetableWorkload(
+      workloadScopeFaculty,
+      schedules ?? [],
+      designations,
+    );
+  }, [activeTerm, activeVersion, schedules, designations, workloadScopeFaculty]);
 
   const { data: rooms = [] } = useQuery({
     queryKey: ['rooms'],
@@ -2032,17 +2106,6 @@ export default function TimetablePage({ readOnly = false }: Props) {
       }
     : null;
 
-  const showCoverageBanner =
-    writable &&
-    !!coverage &&
-    coverage.totals.missing > 0 &&
-    !isLoading &&
-    !error;
-
-  const coveragePercent = coverage?.totals.percent ?? 100;
-  const showCoveragePill =
-    !!coverage && coverage.termSemester !== null && !isLoading && !error;
-
   const moreMenuItems: TimetableMoreMenuItem[] = [
     ...(activeTerm && !activeVersion
       ? [
@@ -2169,45 +2232,6 @@ export default function TimetablePage({ readOnly = false }: Props) {
               </div>
             )}
 
-            {showCoveragePill && (
-              <button
-                type="button"
-                onClick={() => setCoveragePanelOpen(true)}
-                title="View prospectus coverage"
-                className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full border transition ${
-                  coveragePercent >= 100
-                    ? 'border-green-300 bg-green-50 text-green-800 hover:bg-green-100'
-                    : coveragePercent >= 80
-                    ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
-                    : 'border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100'
-                }`}
-              >
-                <Icon name="checklist" size={13} />
-                <span className="tabular-nums">
-                  <RollingValue
-                    value={`${coverage?.totals.plotted ?? 0}/${coverage?.totals.expected ?? 0}`}
-                    loading={coverageLoading}
-                  />
-                </span>
-                <span className="opacity-70">·</span>
-                <span className="tabular-nums">
-                  <RollingValue
-                    value={`${coveragePercent}%`}
-                    loading={coverageLoading}
-                  />
-                </span>
-                {coverage && coverage.totals.missing > 0 && (
-                  <span className="ml-1 text-[10px] px-1.5 py-px rounded-full bg-white/60 font-bold">
-                    <RollingNumber
-                      value={coverage.totals.missing}
-                      loading={coverageLoading}
-                    />{' '}
-                    left
-                  </span>
-                )}
-              </button>
-            )}
-
             {writable && activeTerm && isDepartmentHead && (
               <div className="inline-flex" data-tour="tt-auto">
                 <AutoGenerateButton
@@ -2245,6 +2269,32 @@ export default function TimetablePage({ readOnly = false }: Props) {
           </div>
         </div>
 
+        <TimetableStatusStrip
+          workload={workloadSummary}
+          missingSlots={
+            !coverageLoading &&
+            !isLoading &&
+            !error &&
+            !activeVersion &&
+            writable &&
+            coverage &&
+            coverage.totals.missing > 0
+              ? coverage.totals.missing
+              : null
+          }
+          coverageLabel={
+            !activeVersion &&
+            !coverageLoading &&
+            coverage?.termSemester != null
+              ? `${coverage.totals.plotted}/${coverage.totals.expected} · ${coverage.totals.percent}%`
+              : null
+          }
+          hiddenElectives={activeVersion ? 0 : visibleUnresolved.length}
+          loading={coverageLoading}
+          onOpenCoverage={() => setCoveragePanelOpen(true)}
+          onOpenWorkload={() => setWorkloadPanelOpen(true)}
+        />
+
         {/* ── Version banner ── */}
         {activeVersion && (
           <VersionViewBanner
@@ -2253,115 +2303,6 @@ export default function TimetablePage({ readOnly = false }: Props) {
             capturedAt={activeVersion.capturedAt}
             onExit={handleExitVersionView}
           />
-        )}
-
-        {/* ── Unresolved electives ── */}
-        {!activeVersion && visibleUnresolved.length > 0 && (
-          <div className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 flex items-start gap-3">
-            <Icon
-              name="warning"
-              filled
-              size={20}
-              className="text-amber-600 shrink-0 mt-0.5"
-            />
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-amber-900">
-                {visibleUnresolved.length} empty elective field
-                {visibleUnresolved.length === 1 ? '' : 's'} hidden from plotting
-              </p>
-              <p className="text-xs text-amber-800 mt-0.5">
-                These fields have no real course yet. Auto-generate excludes
-                them too. Fill each one from the Prospectus page — choose an
-                existing elective or type a code — then plot them here.
-              </p>
-              <div className="mt-1.5 flex flex-wrap gap-1">
-                {visibleUnresolved.map((s) => (
-                  <span
-                    key={s.subjectId}
-                    className="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-200/70 text-[11px] font-mono font-semibold text-amber-900"
-                    title={s.title}
-                  >
-                    {s.subjectCode}
-                  </span>
-                ))}
-              </div>
-            </div>
-            <Link
-              to="/prospectus"
-              className="text-xs font-semibold text-amber-800 hover:text-amber-950 whitespace-nowrap flex items-center gap-1 shrink-0"
-            >
-              Fill fields
-              <Icon name="arrow_forward" size={14} />
-            </Link>
-          </div>
-        )}
-
-        {/* ── Coverage banner ── */}
-        {showCoverageBanner && coverage && (
-          <div
-            className={`mb-4 rounded-xl border-2 px-4 py-3 flex items-start gap-3 ${
-              coverage.totals.missing > 0
-                ? 'border-amber-300 bg-amber-50'
-                : 'border-green-300 bg-green-50'
-            }`}
-          >
-            <Icon
-              name={coverage.totals.missing > 0 ? 'warning' : 'check_circle'}
-              filled
-              size={20}
-              className={
-                coverage.totals.missing > 0
-                  ? 'text-amber-600 shrink-0 mt-0.5'
-                  : 'text-green-600 shrink-0 mt-0.5'
-              }
-            />
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <p
-                  className={`text-sm font-semibold ${
-                    coverage.totals.missing > 0
-                      ? 'text-amber-900'
-                      : 'text-green-900'
-                  }`}
-                >
-                  {coverage.totals.missing} prospectus slot
-                  {coverage.totals.missing === 1 ? '' : 's'} not yet plotted{' '}
-                  <span className="font-normal opacity-80">
-                    ({coverage.totals.plotted} of {coverage.totals.expected}{' '}
-                    done · {coverage.totals.percent}%)
-                  </span>
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setCoveragePanelOpen(true)}
-                  className="text-xs font-semibold underline text-on-surface-variant hover:text-on-surface"
-                >
-                  View list
-                </button>
-              </div>
-              <div className="mt-2 flex flex-wrap gap-1">
-                {coverage.missing.slice(0, 6).map((m) => (
-                  <span
-                    key={`${m.subjectId}::${m.sectionId}`}
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-mono ${
-                      m.isMinor
-                        ? 'bg-purple-100 text-purple-900'
-                        : 'bg-rose-100 text-rose-900'
-                    }`}
-                  >
-                    {m.subjectCode}
-                    <span className="opacity-60">·</span>
-                    {m.sectionCode}
-                  </span>
-                ))}
-                {coverage.missing.length > 6 && (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px]">
-                    +{coverage.missing.length - 6} more
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
         )}
 
         {/* ── Server-side generating notice (fallback if overlay somehow fails) ── */}
@@ -2600,6 +2541,7 @@ export default function TimetablePage({ readOnly = false }: Props) {
             faculty={plotFacultyOptions}
             rooms={plotRoomOptions}
             existingCounts={plotExistingCounts}
+            durationFallback={plotDurationFallback}
           />
         )}
 
@@ -2622,6 +2564,8 @@ export default function TimetablePage({ readOnly = false }: Props) {
             rooms={plotRoomOptions}
             departments={plotDepartmentOptions}
             existingCounts={plotExistingCounts}
+            durationFallback={plotDurationFallback}
+            workloadSummary={workloadSummary}
           />
         )}
 
@@ -2812,6 +2756,12 @@ export default function TimetablePage({ readOnly = false }: Props) {
           onPlot={(subjectId) => handlePlotMinor(subjectId)}
         />
 
+        <WorkloadPanel
+          open={workloadPanelOpen}
+          onClose={() => setWorkloadPanelOpen(false)}
+          summary={workloadSummary}
+        />
+
         <Modal
           open={!!alertState}
           onClose={() => setAlertState(null)}
@@ -2912,6 +2862,7 @@ export default function TimetablePage({ readOnly = false }: Props) {
             candidates={autoCandidates}
             currentEntries={currentScheduleSnapshot}
             currentAutoDraftCount={autoDraftCount}
+            generationElapsedMs={generationElapsedMs}
             scopeLabel={
               activeTerm
                 ? `${activeTerm.termName} — AY ${activeTerm.schoolYear}`

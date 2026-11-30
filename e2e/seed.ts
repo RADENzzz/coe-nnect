@@ -22,6 +22,8 @@ export const E2E_DATA = {
   programName: 'BS E2E Engineering',
   subjectCode: 'E2E 101',
   subjectTitle: 'E2E Scheduling Fundamentals',
+  qualificationOtherSubjectCode: 'E2E-QUAL-002',
+  qualificationOtherSubjectTitle: 'E2E Qualification Subject 2',
   sectionCode: 'E2E-1A',
   facultyEmployeeId: 'E2E-FAC-001',
   facultyEmail: 'e2e.faculty@example.com',
@@ -57,9 +59,14 @@ export interface E2eState {
   subjectId: string;
   subjectCode: string;
   subjectTitle: string;
+  secondSubjectId: string;
+  secondSubjectCode: string;
+  secondSubjectTitle: string;
   termId: string;
   sectionCode: string;
   facultyId: string;
+  facultyFirstName: string;
+  facultyLastName: string;
   roomId: string;
   headEmail: string;
   headPassword: string;
@@ -146,6 +153,34 @@ async function deleteByTerm(
   }
 }
 
+/**
+ * Faculty management switches are default-off in production. Existing browser
+ * workflows exercise qualification management as both Dean and Department
+ * Head, so the disposable E2E project opts both role groups in explicitly.
+ */
+async function ensureFacultyManagementSwitches(db: Db): Promise<void> {
+  const { error } = await db.from('scheduling_setting').upsert(
+    [
+      {
+        setting_key: 'dean_secretary_faculty_management_enabled',
+        value: true,
+        description: 'E2E: Dean/Secretary faculty management enabled.',
+      },
+      {
+        setting_key: 'department_head_faculty_management_enabled',
+        value: true,
+        description: 'E2E: Department Head faculty management enabled.',
+      },
+    ],
+    { onConflict: 'setting_key' },
+  );
+  if (error) {
+    throw new Error(
+      `Could not enable faculty management switches: ${error.message}`,
+    );
+  }
+}
+
 async function ensureDepartment(db: Db): Promise<string> {
   const existing = await findFirst(db, 'department', ['dept_id'], {
     dept_code: E2E_DATA.deptCode,
@@ -222,6 +257,55 @@ async function ensureSubject(db: Db, deptId: string): Promise<string> {
     return String(existing.subject_id);
   }
   return insertRow(db, 'subject', values, 'subject_id');
+}
+
+/**
+ * A second active subject in the same year/term as the seeded subject. The
+ * qualification picker test filters to that prospectus slot and expects this
+ * subject — and only this subject — to be offered by "Add all matching".
+ */
+async function ensureSecondQualificationSubject(
+  db: Db,
+  deptId: string,
+): Promise<string> {
+  const existing = await findFirst(db, 'subject', ['subject_id'], {
+    subject_code: E2E_DATA.qualificationOtherSubjectCode,
+  });
+  const values = {
+    subject_code: E2E_DATA.qualificationOtherSubjectCode,
+    title: E2E_DATA.qualificationOtherSubjectTitle,
+    total_units: 3,
+    lecture_units: 3,
+    lab_units: 0,
+    required_room_type: null,
+    dept_id: deptId,
+    is_active: true,
+    is_placeholder: false,
+    is_minor: false,
+  };
+
+  let subjectId: string;
+  if (existing) {
+    await updateRow(
+      db,
+      'subject',
+      'subject_id',
+      String(existing.subject_id),
+      values,
+    );
+    subjectId = String(existing.subject_id);
+  } else {
+    subjectId = await insertRow(db, 'subject', values, 'subject_id');
+  }
+
+  const program = await findFirst(db, 'program', ['program_id'], {
+    program_code: E2E_DATA.programCode,
+  });
+  if (!program) {
+    throw new Error('E2E program must exist before qualification subjects');
+  }
+  await ensureProspectus(db, String(program.program_id), subjectId);
+  return subjectId;
 }
 
 async function ensureTerm(db: Db): Promise<string> {
@@ -314,6 +398,24 @@ async function ensureFacultyQualification(
     { faculty_id: facultyId, subject_id: subjectId, ...values },
     'qual_id',
   );
+}
+
+/** Reruns must start with only the seeded first qualification on file. */
+async function removeFacultyQualification(
+  db: Db,
+  facultyId: string,
+  subjectId: string,
+): Promise<void> {
+  const { error } = await db
+    .from('faculty_qualification')
+    .delete()
+    .eq('faculty_id', facultyId)
+    .eq('subject_id', subjectId);
+  if (error) {
+    throw new Error(
+      `Could not clear faculty qualification: ${error.message}`,
+    );
+  }
 }
 
 async function ensureRoom(db: Db, deptId: string): Promise<string> {
@@ -550,15 +652,21 @@ export async function seedE2eData(): Promise<E2eState> {
   const departmentId = await ensureDepartment(db);
   const programId = await ensureProgram(db, departmentId);
   const subjectId = await ensureSubject(db, departmentId);
+  const secondSubjectId = await ensureSecondQualificationSubject(
+    db,
+    departmentId,
+  );
   const termId = await ensureTerm(db);
   const facultyId = await ensureFaculty(db, departmentId);
   const roomId = await ensureRoom(db, departmentId);
   await ensureLabRoom(db, departmentId);
+  await removeFacultyQualification(db, facultyId, secondSubjectId);
   await ensureFacultyQualification(db, facultyId, subjectId);
 
   await ensureSection(db, programId);
   await ensureProspectus(db, programId, subjectId);
   await clearTermWork(db, termId);
+  await ensureFacultyManagementSwitches(db);
 
   await ensureUser(db, {
     email: headEmail,
@@ -582,9 +690,14 @@ export async function seedE2eData(): Promise<E2eState> {
     subjectId,
     subjectCode: E2E_DATA.subjectCode,
     subjectTitle: E2E_DATA.subjectTitle,
+    secondSubjectId,
+    secondSubjectCode: E2E_DATA.qualificationOtherSubjectCode,
+    secondSubjectTitle: E2E_DATA.qualificationOtherSubjectTitle,
     termId,
     sectionCode: E2E_DATA.sectionCode,
     facultyId,
+    facultyFirstName: E2E_DATA.facultyFirstName,
+    facultyLastName: E2E_DATA.facultyLastName,
     roomId,
     headEmail,
     headPassword,

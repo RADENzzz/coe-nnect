@@ -39,6 +39,11 @@ const NUMBER_KEYS = new Set([
   'end_hour_alignment_weight',
 ]);
 
+const BOOLEAN_KEYS = new Set([
+  'dean_secretary_faculty_management_enabled',
+  'department_head_faculty_management_enabled',
+]);
+
 const TIME_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
 @Injectable()
@@ -60,8 +65,18 @@ export class SystemConfigService {
    * Canonical engine fallbacks for keys that have not been persisted yet.
    * The UI uses these to show and restore defaults per field.
    */
-  getSettingDefaults(): Record<string, string | number> {
+  getSettingDefaults(): Record<string, string | number | boolean> {
     return { ...SCHEDULING_SETTING_DEFAULTS };
+  }
+
+  async getSettingValue(key: string): Promise<string | number | boolean> {
+    const stored = await this.settings.findOne({
+      where: { settingKey: key },
+    });
+    if (stored && stored.value !== null && stored.value !== undefined) {
+      return stored.value as string | number | boolean;
+    }
+    return this.getSettingDefaults()[key];
   }
 
   async updateSettings(
@@ -78,7 +93,13 @@ export class SystemConfigService {
 
     // Validate
     for (const [key, value] of entries) {
-      if (TIME_KEYS.has(key)) {
+      if (BOOLEAN_KEYS.has(key)) {
+        if (typeof value !== 'boolean') {
+          throw new BadRequestException(
+            `Setting "${key}" must be a boolean.`,
+          );
+        }
+      } else if (TIME_KEYS.has(key)) {
         if (typeof value !== 'string' || !TIME_REGEX.test(value)) {
           throw new BadRequestException(
             `Setting "${key}" must be a time in HH:MM format (24-hour).`,

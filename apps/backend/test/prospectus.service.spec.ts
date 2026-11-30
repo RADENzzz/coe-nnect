@@ -204,7 +204,15 @@ describe('ProspectusService fillSlot elective guard', () => {
     const result = await service.fillSlot('p1', 'elective-1', admin);
 
     expect(result.subjectId).toBe('elective-1');
+    expect(result.subject).toMatchObject({
+      subjectCode: 'GEC 101',
+      title: 'Gender and Society',
+    });
     expect(prospectusRepo.rows[0].subjectId).toBe('elective-1');
+    expect(prospectusRepo.rows[0].subject).toMatchObject({
+      subjectCode: 'GEC 101',
+      title: 'Gender and Society',
+    });
     expect(prospectusRepo.rows[0].slotLabel).toBe('Elective Slot');
     expect(
       subjectRepo.rows.find((row) => row.subjectId === 'slot-1')?.isActive,

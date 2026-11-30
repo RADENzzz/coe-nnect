@@ -13,8 +13,8 @@ export interface SchedulingSetting {
 
 export interface SystemSettingsResponse {
   settings: SchedulingSetting[];
-  /** Canonical engine fallbacks, keyed by setting name. */
-  defaults: Record<string, string | number>;
+  /** Canonical fallbacks, keyed by setting name. */
+  defaults: Record<string, string | number | boolean>;
 }
 
 export async function fetchSettings(): Promise<SystemSettingsResponse> {

@@ -3,7 +3,10 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 const read = (path: string) =>
-  readFileSync(new URL(`../../../../../${path}`, import.meta.url), 'utf8');
+  readFileSync(new URL(`../../../../../${path}`, import.meta.url), 'utf8').replace(
+    /\r\n/g,
+    '\n',
+  );
 
 test('draft snapshot API client is wired', () => {
   const api = read('apps/frontend/src/api/schedule.api.ts');
@@ -45,6 +48,17 @@ test('save as draft flow is wired', () => {
   assert.match(dialog, /Draft name/);
   assert.match(dialog, /entryCount/);
   assert.match(page, /dataTour: 'tt-focus'/);
+
+  assert.match(dialog, /components\/ui\/ProgressWords/);
+  assert.match(
+    dialog,
+    /<ProgressWords\s+words=\{PROGRESS_WORDS\.saving\}\s+active=\{busy\}\s*\/>/,
+  );
+  assert.doesNotMatch(dialog, /'Saving…'/);
+  assert.match(
+    dialog,
+    /disabled=\{busy \|\| !name\.trim\(\) \|\| entryCount === 0\}/,
+  );
 });
 
 test('load drafts flow is wired', () => {
@@ -82,4 +96,18 @@ test('load drafts flow is wired', () => {
     /disabled=\{busy \|\| !result \|\| result\.failed \|\| result\.conflicts\.length > 0\}/,
   );
   assert.doesNotMatch(page + drawer + summary, /alert\(|confirm\(|prompt\(/);
+
+  assert.match(drawer, /components\/ui\/ProgressWords/);
+  assert.match(
+    drawer,
+    /<ProgressWords\s+words=\{PROGRESS_WORDS\.checking\}\s+active=\{busy\}\s*\/>/,
+  );
+  assert.doesNotMatch(drawer, /'Checking…'/);
+  assert.match(drawer, /disabled=\{busy\}/);
+  assert.match(summary, /components\/ui\/ProgressWords/);
+  assert.match(
+    summary,
+    /<ProgressWords\s+words=\{PROGRESS_WORDS\.applying\}\s+active=\{busy\}\s*\/>/,
+  );
+  assert.doesNotMatch(summary, /'Loading…'/);
 });

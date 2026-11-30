@@ -8,12 +8,14 @@ import { Fragment, useMemo, type ReactNode } from 'react';
  *   [code]…[/code]  [quote]…[/quote]  [center]…[/center]
  *   [url]https://…[/url]  [url=https://…]label[/url]
  *   [list] [*] item [/list]  [hr]
+ *   [highlight]…[/highlight]  [glow]…[/glow]
+ *   [float]…[/float]  [sparkle]…[/sparkle]
  *
  * Bare https:// links and **bold** keep working from the old plain-text
  * format, so existing notices do not break.
  *
- * Everything is rendered as React nodes — no `dangerouslySetInnerHTML` — and
- * only http(s) links become anchors, so pasted HTML/`javascript:` URLs can
+ * Everything is rendered as React nodes — never raw HTML — and only http(s)
+ * links become anchors, so pasted HTML/`javascript:` URLs can
  * never execute. Unknown tags are shown literally instead of being dropped.
  */
 export interface BbcodeTheme {
@@ -43,6 +45,10 @@ const SUPPORTED_TAGS = new Set([
   'list',
   '*',
   'hr',
+  'highlight',
+  'glow',
+  'float',
+  'sparkle',
 ]);
 
 /** Guards against pathological nesting like [b][b][b]… thousands deep. */
@@ -301,6 +307,30 @@ function renderNodes(
           <div key={key} className="text-center">
             {children}
           </div>
+        );
+      case 'highlight':
+        return (
+          <span key={key} className="bbcode-highlight font-semibold">
+            {children}
+          </span>
+        );
+      case 'glow':
+        return (
+          <span key={key} className="bbcode-glow font-semibold">
+            {children}
+          </span>
+        );
+      case 'float':
+        return (
+          <span key={key} className="bbcode-float inline-block">
+            {children}
+          </span>
+        );
+      case 'sparkle':
+        return (
+          <span key={key} className="bbcode-sparkle font-semibold">
+            {children}
+          </span>
         );
       case 'list':
         return (

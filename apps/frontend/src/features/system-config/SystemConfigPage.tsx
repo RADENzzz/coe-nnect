@@ -21,7 +21,7 @@ import { extractApiError } from '../../lib/api-error';
 // Field metadata — how each setting is grouped and rendered
 // ────────────────────────────────────────────
 
-type FieldType = 'time' | 'number';
+type FieldType = 'time' | 'number' | 'boolean';
 
 interface FieldDef {
   key: string;
@@ -173,6 +173,26 @@ const GROUPS: FieldGroup[] = [
       },
     ],
   },
+  {
+    title: 'Faculty Management',
+    icon: 'manage_accounts',
+    description:
+      'Faculty add, edit, activation, delete, and child-record access. Each role group opts in independently.',
+    fields: [
+      {
+        key: 'dean_secretary_faculty_management_enabled',
+        label: 'Dean / Secretary faculty management',
+        type: 'boolean',
+        hint: 'Off by default. Enable to let the Dean and Secretary manage faculty records.',
+      },
+      {
+        key: 'department_head_faculty_management_enabled',
+        label: 'Department Head faculty management',
+        type: 'boolean',
+        hint: 'Off by default. Department Heads are scoped to their own department when enabled.',
+      },
+    ],
+  },
 ];
 
 // ────────────────────────────────────────────
@@ -193,9 +213,10 @@ function formatTimeLabel(value: string): string {
 
 function formatDefaultValue(
   field: FieldDef,
-  value: string | number | undefined,
+  value: string | number | boolean | undefined,
 ): string {
   if (value === undefined || value === null || value === '') return '—';
+  if (field.type === 'boolean') return value ? 'Enabled' : 'Disabled';
   if (field.type === 'time') return formatTimeLabel(String(value));
   return `${value}${field.unit ? ` ${field.unit}` : ''}`;
 }
@@ -209,10 +230,12 @@ export default function SystemConfigPage() {
   const feedback = useFeedback();
   const user = useAuthStore((s) => s.user);
   const profile = useAuthStore((s) => s.profile);
-  // After the Admin→Dean consolidation, both the dev account and the
-  // College Dean can write system settings.
+  // After the Admin→Dean consolidation, the dev account, the College Dean,
+  // and the College Secretary can write system settings.
   const isAdmin =
-    profile?.role === 'administrator' || profile?.role === 'college_dean';
+    profile?.role === 'administrator' ||
+    profile?.role === 'college_dean' ||
+    profile?.role === 'college_secretary';
   // Term management has its own narrower write scope than system settings.
   const canWrite = canWriteTerms(profile);
 
@@ -299,7 +322,9 @@ export default function SystemConfigPage() {
       if (incoming === undefined) continue;
       if (incoming === savedValue(field.key)) continue;
 
-      if (field.type === 'number') {
+      if (field.type === 'boolean') {
+        out[field.key] = incoming === 'true';
+      } else if (field.type === 'number') {
         const n = Number(incoming);
         if (incoming.trim() !== '' && Number.isFinite(n)) {
           out[field.key] = n;
@@ -396,7 +421,7 @@ export default function SystemConfigPage() {
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 flex items-start gap-2">
           <Icon name="info" size={18} className="shrink-0 mt-0.5" />
           <span>
-            Read-only view. Only the College Dean can change system settings.
+            Read-only view. Only the College Dean or Secretary can change system settings.
           </span>
         </div>
       )}
@@ -473,17 +498,49 @@ export default function SystemConfigPage() {
                           </button>
                         )}
                       </div>
-                      <input
-                        type={field.type === 'time' ? 'time' : 'number'}
-                        min={field.type === 'number' ? 0 : undefined}
-                        step={field.type === 'number' ? 1 : undefined}
-                        value={value}
-                        disabled={!isAdmin}
-                        onChange={(e) =>
-                          handleChange(field.key, e.target.value)
-                        }
-                        className="w-full bg-surface-container-low border border-surface-variant rounded-lg px-3 py-2.5 text-sm text-on-surface focus:outline-none focus:border-primary disabled:opacity-60 disabled:cursor-not-allowed"
-                      />
+                      {field.type === 'boolean' ? (
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-label={field.label}
+                          aria-checked={value === 'true'}
+                          disabled={!isAdmin}
+                          onClick={() =>
+                            handleChange(
+                              field.key,
+                              value === 'true' ? 'false' : 'true',
+                            )
+                          }
+                          className="inline-flex items-center gap-2 py-2 text-sm font-semibold text-on-surface disabled:opacity-60 disabled:cursor-not-allowed"
+                        >
+                          <span
+                            className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition ${
+                              value === 'true'
+                                ? 'bg-primary'
+                                : 'bg-surface-variant'
+                            }`}
+                          >
+                            <span
+                              className={`absolute top-0.5 h-4 w-4 rounded-full bg-surface-container-lowest transition-all ${
+                                value === 'true' ? 'left-[18px]' : 'left-0.5'
+                              }`}
+                            />
+                          </span>
+                          {value === 'true' ? 'Enabled' : 'Disabled'}
+                        </button>
+                      ) : (
+                        <input
+                          type={field.type === 'time' ? 'time' : 'number'}
+                          min={field.type === 'number' ? 0 : undefined}
+                          step={field.type === 'number' ? 1 : undefined}
+                          value={value}
+                          disabled={!isAdmin}
+                          onChange={(e) =>
+                            handleChange(field.key, e.target.value)
+                          }
+                          className="w-full bg-surface-container-low border border-surface-variant rounded-lg px-3 py-2.5 text-sm text-on-surface focus:outline-none focus:border-primary disabled:opacity-60 disabled:cursor-not-allowed"
+                        />
+                      )}
                       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                         <p className="text-[11px] text-on-surface-variant">
                           Default:{' '}

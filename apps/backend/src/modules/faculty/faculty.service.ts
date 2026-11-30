@@ -17,6 +17,7 @@ import { UpdateFacultyDto } from './dto/update-faculty.dto';
 import { CreateQualificationDto } from './dto/create-qualification.dto';
 import { UpdateQualificationDto } from './dto/update-qualification.dto';
 import { BulkDeleteQualificationsDto } from './dto/bulk-delete-qualifications.dto';
+import { BulkAddQualificationsDto } from './dto/bulk-add-qualifications.dto';
 import { FacultyPreference } from './entities/faculty-preference.entity';
 import { CreateFacultyPreferenceDto } from './dto/create-faculty-preference.dto';
 import { UpdateFacultyPreferenceDto } from './dto/update-faculty-preference.dto';
@@ -26,10 +27,24 @@ import { CreateFacultyUnavailabilityDto } from './dto/create-faculty-unavailabil
 import { UpdateFacultyUnavailabilityDto } from './dto/update-faculty-unavailability.dto';
 import { DepartmentsService } from '../departments/departments.service';
 import { Department } from '../departments/entities/department.entity';
+import { SystemConfigService } from '../system-config/system-config.service';
+import { assertFacultyManagementEnabled as assertSwitchEnabled } from '../../common/utils/faculty-management-access';
 import type { FacultyStatusSummaryRow } from './dto/faculty-status-summary.dto';
 
 function normalizeTime(t: string): string {
   return t.length === 5 ? `${t}:00` : t;
+}
+
+function isUniqueViolation(err: unknown): boolean {
+  const code =
+    (err as { code?: string } | null)?.code ??
+    (err as { driverError?: { code?: string } } | null)?.driverError?.code;
+  return code === '23505';
+}
+
+export interface BulkAddResult {
+  added: number;
+  qualifications: FacultyQualification[];
 }
 
 @Injectable()
@@ -46,7 +61,15 @@ export class FacultyService {
     @InjectRepository(FacultyUnavailability)
     private readonly unavailabilityRepo: Repository<FacultyUnavailability>,
     private readonly departments: DepartmentsService,
+    private readonly config: SystemConfigService,
   ) {}
+
+  /** Delegates to the shared opt-in guard used by faculty and IDP sync. */
+  private async assertFacultyManagementEnabled(
+    profile: User | undefined,
+  ): Promise<void> {
+    await assertSwitchEnabled(profile, this.config);
+  }
 
   private async assertOwnership(
     facultyId: string,
@@ -55,6 +78,8 @@ export class FacultyService {
     if (!profile) {
       throw new ForbiddenException('Not authenticated');
     }
+
+    await this.assertFacultyManagementEnabled(profile);
 
     const faculty = await this.findOne(facultyId);
 
@@ -101,6 +126,8 @@ export class FacultyService {
   }
 
   async create(dto: CreateFacultyDto, profile: User): Promise<Faculty> {
+    await this.assertFacultyManagementEnabled(profile);
+
     if (profile.role === 'department_head') {
       if (dto.deptId && String(dto.deptId) !== String(profile.deptId)) {
         throw new ForbiddenException(
@@ -455,6 +482,58 @@ export class FacultyService {
     }) as Promise<FacultyQualification>;
   }
 
+  /**
+   * Idempotent bulk add. Already-qualified subjects and concurrent duplicate
+   * inserts are skipped so one race cannot fail the whole batch.
+   */
+  async addQualifications(
+    facultyId: string,
+    dto: BulkAddQualificationsDto,
+    profile: User,
+  ): Promise<BulkAddResult> {
+    const faculty = await this.assertOwnership(facultyId, profile);
+    await this.departments.assertDepartmentActive(faculty.deptId);
+
+    const ids = [...new Set(dto.subjectIds.map(String))];
+    if (ids.length === 0) {
+      throw new BadRequestException('No subjects selected.');
+    }
+
+    const subjects = await this.subjects.find({
+      where: { subjectId: In(ids) },
+    });
+    if (subjects.length !== ids.length) {
+      throw new BadRequestException('Subject not found.');
+    }
+
+    const existing = await this.quals.find({
+      where: { facultyId, subjectId: In(ids) },
+    });
+    const existingIds = new Set(existing.map((q) => String(q.subjectId)));
+
+    let added = 0;
+    for (const subjectId of ids) {
+      if (existingIds.has(subjectId)) continue;
+      const entity = this.quals.create({
+        facultyId,
+        subjectId,
+        sourceSystem: null,
+      });
+      try {
+        await this.quals.save(entity);
+        added += 1;
+      } catch (err) {
+        if (!isUniqueViolation(err)) throw err;
+      }
+    }
+
+    const qualifications = await this.quals.find({
+      where: { facultyId, subjectId: In(ids) },
+      relations: ['subject'],
+    });
+    return { added, qualifications: qualifications as FacultyQualification[] };
+  }
+
   async updateQualification(
     facultyId: string,
     qualId: string,
@@ -679,8 +758,9 @@ export class FacultyService {
   async addUnavailability(
     facultyId: string,
     dto: CreateFacultyUnavailabilityDto,
+    profile: User,
   ): Promise<FacultyUnavailability> {
-    const faculty = await this.findOne(facultyId);
+    const faculty = await this.assertOwnership(facultyId, profile);
     await this.departments.assertDepartmentActive(faculty.deptId);
 
     if (dto.startTime >= dto.endTime) {
@@ -706,8 +786,9 @@ export class FacultyService {
     facultyId: string,
     unavailabilityId: string,
     dto: UpdateFacultyUnavailabilityDto,
+    profile: User,
   ): Promise<FacultyUnavailability> {
-    const faculty = await this.findOne(facultyId);
+    const faculty = await this.assertOwnership(facultyId, profile);
     await this.departments.assertDepartmentActive(faculty.deptId);
 
     const found = await this.unavailabilityRepo.findOne({
@@ -739,8 +820,9 @@ export class FacultyService {
   async removeUnavailability(
     facultyId: string,
     unavailabilityId: string,
+    profile: User,
   ): Promise<{ success: boolean }> {
-    const faculty = await this.findOne(facultyId);
+    const faculty = await this.assertOwnership(facultyId, profile);
     await this.departments.assertDepartmentActive(faculty.deptId);
 
     const found = await this.unavailabilityRepo.findOne({

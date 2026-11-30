@@ -107,6 +107,8 @@ All paths below are relative to `/api` unless noted. Role names are illustrative
 
 Deleting a subject removes its prospectus mappings, its unpublished (draft, review, finalized) schedule entries, and every faculty qualification that references it. Published schedule entries are kept for history and block the delete until they are moved back to draft.
 
+Faculty mutations are gated by two persisted boolean settings (both default `false`): `dean_secretary_faculty_management_enabled` for `college_dean` and `college_secretary`, and `department_head_faculty_management_enabled` for `department_head`. `FacultyService` rejects create, update, activate/deactivate, delete, qualification, preference, and unavailability changes with HTTP 403 while the caller's switch is off. User-triggered IDP faculty refresh (`POST /v1/idp/faculty/sync`) uses the same guard. Department Heads remain department-scoped when their switch is enabled; `administrator` bypasses both switches and retains its existing maintenance authorization checks. `SystemConfigService.getSettingValue()` reads a persisted boolean or falls back to the canonical default; the PATCH endpoint rejects non-boolean values for either key.
+
 ### Scheduling and approvals
 
 | Method | Path | Purpose |

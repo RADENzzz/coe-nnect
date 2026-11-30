@@ -104,6 +104,7 @@ export function FeatureWalkthroughs() {
                 <GifCard
                   title={walkthrough.title}
                   gif={walkthrough.gif}
+                  video={walkthrough.video}
                   steps={walkthrough.steps}
                   duration={walkthrough.duration}
                   category={walkthrough.category}

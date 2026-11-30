@@ -11,12 +11,14 @@ import {
 import { fetchSections } from '../../api/sections.api';
 import type { ScheduleEntry } from '../timetable/types';
 import Icon from '../../components/ui/Icon';
+import { ProgressWords, PROGRESS_WORDS } from '../../components/ui/ProgressWords';
 import { useFeedback } from '../../components/ui/FeedbackToast';
 import { extractApiError } from '../../lib/api-error';
 import { useSemesterTypes } from '../../hooks/use-semester-types';
 import {
   generateSlotBoundaries,
   formatTime,
+  timeToMinutes,
 } from '../timetable/utils/time.util';
 import { useAuthStore } from '../../store/auth.store';
 import { SectionHeader, FieldError, HelperText } from './components/PlotFormBits';
@@ -28,10 +30,21 @@ import {
   resolvePlotScheduleDeptId,
   type SubjectOption,
 } from './plot-subject-options';
+import {
+  DEFAULT_PLOT_DURATION_FALLBACK,
+  formatMeetingMinutes,
+  isDurationMatch,
+  meetingMinutes,
+  resolvePlotEndTime,
+  resolveProspectusMinutes,
+  type PlotDurationFallback,
+} from './plot-subject-duration';
 
 export type { SubjectOption } from './plot-subject-options';
 
 const TIME_OPTIONS = generateSlotBoundaries();
+const MULTI_DEFAULT_START = '08:00';
+const MULTI_DEFAULT_END = '09:30';
 
 const DAY_ABBR_TO_FULL: Record<string, string> = {
   MON: 'Monday',
@@ -95,6 +108,8 @@ interface Props {
   presetStartTime?: string;
   presetEndTime?: string;
   presetLoadType?: 'lecture' | 'laboratory' | 'other';
+  /** Configured scheduling-setting fallback for invalid legacy prospectus minutes. */
+  durationFallback?: PlotDurationFallback;
 }
 
 type PlotMode = 'single' | 'multi';
@@ -118,6 +133,7 @@ export default function PlotSubjectModal({
   presetStartTime,
   presetEndTime,
   presetLoadType,
+  durationFallback = DEFAULT_PLOT_DURATION_FALLBACK,
 }: Props) {
   const queryClient = useQueryClient();
   const feedback = useFeedback();
@@ -138,8 +154,8 @@ export default function PlotSubjectModal({
     DAYS.map((day) => ({
       day,
       enabled: false,
-      startTime: '08:00',
-      endTime: '09:30',
+      startTime: MULTI_DEFAULT_START,
+      endTime: MULTI_DEFAULT_END,
     })),
   );
   const [facultyMode, setFacultyMode] = useState<FacultyMode>('system');
@@ -166,6 +182,11 @@ export default function PlotSubjectModal({
   const allowsLaboratory = !selectedSubject || selectedSubject.labUnits > 0;
 
   const selectedFaculty = faculty.find((f) => f.facultyId === form.facultyId);
+
+  const effectiveMinutes =
+    isEditMode && editing
+      ? meetingMinutes(editing.startTime, editing.endTime)
+      : resolveProspectusMinutes(selectedSubject, form.loadType, durationFallback);
 
   const scheduleDeptId = useMemo(
     () =>
@@ -316,8 +337,8 @@ export default function PlotSubjectModal({
         DAYS.map((day) => ({
           day,
           enabled: false,
-          startTime: '08:00',
-          endTime: '09:30',
+          startTime: MULTI_DEFAULT_START,
+          endTime: MULTI_DEFAULT_END,
         })),
       );
       setValidation(null);
@@ -360,6 +381,13 @@ export default function PlotSubjectModal({
       setFilterSem('');
     } else {
       const startTime = presetStartTime ?? EMPTY_FORM.startTime;
+      const loadType = presetLoadType ?? EMPTY_FORM.loadType;
+      const subjectId = presetSubjectId ?? '';
+      const minutes = resolveProspectusMinutes(
+        subjects.find((subject) => subject.subjectId === subjectId),
+        loadType,
+        durationFallback,
+      );
       const startIndex = TIME_OPTIONS.indexOf(startTime);
       const fallbackEnd =
         startIndex >= 0
@@ -367,22 +395,30 @@ export default function PlotSubjectModal({
           : EMPTY_FORM.endTime;
       setForm({
         ...EMPTY_FORM,
-        subjectId: presetSubjectId ?? '',
+        subjectId,
         section: presetSection ?? '',
         facultyId: presetFacultyId ?? '',
         dayOfWeek: presetDayOfWeek ?? EMPTY_FORM.dayOfWeek,
         startTime,
-        endTime: presetEndTime ?? fallbackEnd,
-        loadType: presetLoadType ?? EMPTY_FORM.loadType,
+        endTime:
+          presetEndTime ??
+          resolvePlotEndTime(startTime, minutes, fallbackEnd, TIME_OPTIONS),
+        loadType,
       });
       setMode('single');
       setRoomMode('system');
+      const multiEnd = resolvePlotEndTime(
+        MULTI_DEFAULT_START,
+        minutes,
+        MULTI_DEFAULT_END,
+        TIME_OPTIONS,
+      );
       setMultiDays(
         DAYS.map((day) => ({
           day,
           enabled: false,
-          startTime: '08:00',
-          endTime: '09:30',
+          startTime: MULTI_DEFAULT_START,
+          endTime: multiEnd,
         })),
       );
       setValidation(null);
@@ -394,6 +430,8 @@ export default function PlotSubjectModal({
       setFilterYear('');
       setFilterSem('');
     }
+    // Later subject changes are handled by the duration reseed effect below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     open,
     editing,
@@ -434,6 +472,75 @@ export default function PlotSubjectModal({
       }
     }
   }, [form.startTime, form.endTime]);
+
+  /**
+   * New blocks follow the prospectus duration. Existing blocks keep their
+   * stored duration on edit-mode start/component changes so manual moves do
+   * not silently resize grandfathered schedules (spec line 113).
+   */
+  useEffect(() => {
+    if (!open) return;
+    if (!isEditMode && !form.subjectId) return;
+
+    const storedEditMinutes =
+      isEditMode && editing
+        ? meetingMinutes(editing.startTime, editing.endTime)
+        : undefined;
+    const minutes = isEditMode
+      ? storedEditMinutes
+      : resolveProspectusMinutes(selectedSubject, form.loadType, durationFallback);
+
+    setForm((prev) => {
+      const startIdx = TIME_OPTIONS.indexOf(prev.startTime);
+      const minEnd =
+        startIdx >= 0
+          ? TIME_OPTIONS[Math.min(startIdx + 1, TIME_OPTIONS.length - 1)]
+          : prev.endTime;
+      const fallbackEnd =
+        timeToMinutes(prev.endTime) > timeToMinutes(prev.startTime)
+          ? prev.endTime
+          : minEnd;
+      const endTime = resolvePlotEndTime(
+        prev.startTime,
+        minutes,
+        fallbackEnd,
+        TIME_OPTIONS,
+      );
+      return prev.endTime === endTime ? prev : { ...prev, endTime };
+    });
+
+    if (isEditMode) return;
+
+    setMultiDays((rows) =>
+      rows.map((row) => {
+        const startIdx = TIME_OPTIONS.indexOf(row.startTime);
+        const minEnd =
+          startIdx >= 0
+            ? TIME_OPTIONS[Math.min(startIdx + 1, TIME_OPTIONS.length - 1)]
+            : row.endTime;
+        const fallbackEnd =
+          timeToMinutes(row.endTime) > timeToMinutes(row.startTime)
+            ? row.endTime
+            : minEnd;
+        const endTime = resolvePlotEndTime(
+          row.startTime,
+          minutes,
+          fallbackEnd,
+          TIME_OPTIONS,
+        );
+        return endTime === row.endTime ? row : { ...row, endTime };
+      }),
+    );
+  }, [
+    open,
+    isEditMode,
+    editing,
+    form.subjectId,
+    form.loadType,
+    form.startTime,
+    selectedSubject,
+    durationFallback,
+  ]);
 
   const sessionStatus = useMemo(() => {
     if (!form.subjectId || !form.section) {
@@ -678,6 +785,32 @@ export default function PlotSubjectModal({
   const fireSubmit = async () => {
     const extRoomTrimmed = form.externalRoomName.trim();
 
+    const enforcedMinutes =
+      isEditMode && editing
+        ? meetingMinutes(editing.startTime, editing.endTime)
+        : resolveProspectusMinutes(selectedSubject, form.loadType, durationFallback);
+    const sessionsToCheck =
+      mode === 'multi'
+        ? enabledDays.map((day) => ({
+            startTime: day.startTime,
+            endTime: day.endTime,
+          }))
+        : [{ startTime: form.startTime, endTime: form.endTime }];
+    if (
+      enforcedMinutes != null &&
+      sessionsToCheck.some(
+        (session) =>
+          !isDurationMatch(session.startTime, session.endTime, enforcedMinutes),
+      )
+    ) {
+      feedback.failed(
+        isEditMode
+          ? 'End time must keep the existing meeting duration.'
+          : 'End time must match the prospectus meeting duration.',
+      );
+      return;
+    }
+
     if (mode === 'multi') {
       setSubmitting(true);
       const extName = form.externalFacultyName.trim();
@@ -828,6 +961,12 @@ export default function PlotSubjectModal({
 
   const submitDisabled =
     mode === 'multi' ? multiSubmitDisabled : singleSubmitDisabled;
+
+  const plotBusy =
+    submitting ||
+    plotMutation.isPending ||
+    plotMultiMutation.isPending ||
+    updateMutation.isPending;
 
   /* ─── Why is submit disabled? (for the helper line) ─── */
   const disabledReason = useMemo(() => {
@@ -1211,6 +1350,15 @@ export default function PlotSubjectModal({
                 )}
               </div>
             </div>
+
+            {formatMeetingMinutes(effectiveMinutes) && (
+              <HelperText tone="info">
+                <Icon name="schedule" size={11} /> Meeting duration:{' '}
+                <strong>{formatMeetingMinutes(effectiveMinutes)}</strong> per{' '}
+                {form.loadType} session.
+                {!isEditMode && ' End times must follow this duration.'}
+              </HelperText>
+            )}
 
             {/* Session limit feedback */}
             {sessionStatus.limit != null &&
@@ -1599,20 +1747,22 @@ export default function PlotSubjectModal({
                   disabled={submitDisabled}
                   className="px-6 py-2 bg-primary text-on-primary text-sm font-semibold rounded-lg hover:bg-tertiary disabled:opacity-50 disabled:cursor-not-allowed transition flex items-center gap-2"
                 >
-                  {submitting ||
-                  plotMutation.isPending ||
-                  plotMultiMutation.isPending ||
-                  updateMutation.isPending ? (
-                    <>
-                      <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
-                      {submitting
-                        ? 'Checking…'
-                        : isEditMode
-                        ? 'Saving…'
-                        : mode === 'multi'
-                        ? `Plotting ${multiCount}…`
-                        : 'Plotting…'}
-                    </>
+                  {plotBusy ? (
+                    <ProgressWords
+                      active={plotBusy}
+                      words={
+                        submitting
+                          ? PROGRESS_WORDS.checking
+                          : isEditMode
+                          ? PROGRESS_WORDS.saving
+                          : mode === 'multi'
+                          ? [
+                              `Plotting ${multiCount}…`,
+                              ...PROGRESS_WORDS.plotting.slice(1),
+                            ]
+                          : PROGRESS_WORDS.plotting
+                      }
+                    />
                   ) : mode === 'multi' ? (
                     <>
                       <Icon

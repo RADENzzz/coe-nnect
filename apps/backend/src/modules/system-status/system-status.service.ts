@@ -6,15 +6,23 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { SystemStatus } from './entities/system-status.entity';
+import {
+  GifPosition,
+  SystemStatus,
+  SystemStatusSeverity,
+  TitleAnimation,
+} from './entities/system-status.entity';
 import { UpdateSystemStatusDto } from './dto/update-system-status.dto';
 
 export interface PublicSystemStatus {
   enabled: boolean;
-  severity: 'info' | 'warning' | 'critical' | 'maintenance';
+  severity: SystemStatusSeverity;
   maintenanceMode: boolean;
   title: string | null;
   message: string | null;
+  gifUrl: string | null;
+  titleAnimation: TitleAnimation;
+  gifPosition: GifPosition;
   updatedAt: string;
 }
 
@@ -53,6 +61,9 @@ export class SystemStatusService {
         maintenanceMode: false,
         title: null,
         message: null,
+        gifUrl: null,
+        titleAnimation: 'none',
+        gifPosition: 'top',
         updatedAt: new Date().toISOString(),
       };
     }
@@ -68,6 +79,9 @@ export class SystemStatusService {
       maintenanceMode: row.maintenanceMode === true,
       title: row.title,
       message: row.message,
+      gifUrl: row.gifUrl ?? null,
+      titleAnimation: row.titleAnimation ?? 'none',
+      gifPosition: row.gifPosition ?? 'top',
       updatedAt: row.updatedAt.toISOString(),
     };
   }
@@ -152,6 +166,15 @@ export class SystemStatusService {
     if (dto.message !== undefined) {
       row.message = dto.message?.trim() ? dto.message.trim() : null;
     }
+    if (dto.gifUrl !== undefined) {
+      row.gifUrl = dto.gifUrl?.trim() ? dto.gifUrl.trim() : null;
+    }
+    if (dto.titleAnimation !== undefined) {
+      row.titleAnimation = dto.titleAnimation;
+    }
+    if (dto.gifPosition !== undefined) {
+      row.gifPosition = dto.gifPosition;
+    }
     row.updatedBy = actingUserId;
 
     const saved = await this.repo.save(row);
@@ -168,6 +191,9 @@ export class SystemStatusService {
       maintenanceMode: saved.maintenanceMode === true,
       title: saved.title,
       message: saved.message,
+      gifUrl: saved.gifUrl ?? null,
+      titleAnimation: saved.titleAnimation ?? 'none',
+      gifPosition: saved.gifPosition ?? 'top',
       updatedAt: saved.updatedAt.toISOString(),
     };
   }

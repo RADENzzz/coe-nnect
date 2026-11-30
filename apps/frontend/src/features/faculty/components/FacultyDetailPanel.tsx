@@ -31,6 +31,7 @@ interface Props {
   requiredHoursLabel: (faculty: FacultyRecord) => string;
   status?: StatusInfo;
   isForeign?: boolean;
+  canManage?: boolean;
   onEdit: () => void;
   onOpenQualifications: () => void;
   onOpenPreferences: () => void;
@@ -51,6 +52,7 @@ export default function FacultyDetailPanel({
   requiredHoursLabel,
   status,
   isForeign = false,
+  canManage = true,
   onEdit,
   onOpenQualifications,
   onOpenPreferences,
@@ -222,6 +224,7 @@ export default function FacultyDetailPanel({
               status={status}
               configuredCount={configuredCount}
               isForeign={isForeign}
+              canManage={canManage}
               onOpenQualifications={onOpenQualifications}
               onOpenPreferences={onOpenPreferences}
               onOpenUnavailability={onOpenUnavailability}
@@ -231,7 +234,7 @@ export default function FacultyDetailPanel({
 
         {/* Footer actions */}
         <div className="p-3 border-t border-surface-variant bg-surface-container-low flex items-center gap-2 shrink-0">
-          {!isForeign ? (
+          {canManage && !isForeign ? (
             <>
               <button
                 type="button"
@@ -268,7 +271,9 @@ export default function FacultyDetailPanel({
           ) : (
             <p className="text-[11px] text-on-surface-variant italic flex items-center gap-1.5">
               <Icon name="lock" size={12} />
-              Read-only — belongs to another department.
+              {canManage
+                ? 'Read-only — belongs to another department.'
+                : 'Read-only — faculty management is disabled in System Settings.'}
             </p>
           )}
         </div>
@@ -377,6 +382,7 @@ function RecordsTab({
   status,
   configuredCount,
   isForeign,
+  canManage,
   onOpenQualifications,
   onOpenPreferences,
   onOpenUnavailability,
@@ -384,6 +390,7 @@ function RecordsTab({
   status?: StatusInfo;
   configuredCount: number;
   isForeign: boolean;
+  canManage: boolean;
   onOpenQualifications: () => void;
   onOpenPreferences: () => void;
   onOpenUnavailability: () => void;
@@ -459,7 +466,7 @@ function RecordsTab({
         count={status?.qualificationCount ?? 0}
         present={!!status?.hasQualifications}
         tone="emerald"
-        onClick={isForeign ? undefined : onOpenQualifications}
+        onClick={!canManage || isForeign ? undefined : onOpenQualifications}
       />
       <RecordCard
         label="Preferences"
@@ -468,7 +475,7 @@ function RecordsTab({
         count={status?.preferenceCount ?? 0}
         present={!!status?.hasPreferences}
         tone="blue"
-        onClick={isForeign ? undefined : onOpenPreferences}
+        onClick={!canManage || isForeign ? undefined : onOpenPreferences}
       />
       <RecordCard
         label="Unavailability"
@@ -477,13 +484,15 @@ function RecordsTab({
         count={status?.unavailabilityCount ?? 0}
         present={!!status?.hasUnavailability}
         tone="rose"
-        onClick={isForeign ? undefined : onOpenUnavailability}
+        onClick={!canManage || isForeign ? undefined : onOpenUnavailability}
       />
 
-      {isForeign && (
+      {(!canManage || isForeign) && (
         <p className="text-[11px] text-on-surface-variant italic flex items-center gap-1.5 pt-1">
           <Icon name="lock" size={12} />
-          Read-only — records belong to another department.
+          {!canManage
+            ? 'Read-only — faculty management is disabled in System Settings.'
+            : 'Read-only — records belong to another department.'}
         </p>
       )}
     </div>

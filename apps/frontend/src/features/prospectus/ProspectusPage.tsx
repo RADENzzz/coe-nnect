@@ -27,12 +27,10 @@ import { ActiveBadge } from '../../components/ui/StatusBadge';
 import ProspectusFormModal from './components/ProspectusFormModal';
 import FillSlotModal from './components/FillSlotModal';
 import ProspectusDetailPanel from './components/ProspectusDetailPanel';
+import ProspectusScheduleModal from './components/ProspectusScheduleModal';
 import { useSemesterTypes } from '../../hooks/use-semester-types';
-import {
-  buildSessionsPerWeekPatch,
-  formatSessionsPerWeek,
-  type SessionsPerWeekPatch,
-} from './utils/sessions-per-week';
+import type { MeetingPatternPatch } from './utils/meeting-pattern';
+import { formatSessionsPerWeek } from './utils/sessions-per-week';
 
 const YEAR_LEVELS = [1, 2, 3, 4, 5, 6];
 
@@ -57,6 +55,9 @@ export default function ProspectusPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<ProspectusRecord | null>(null);
   const [fillTarget, setFillTarget] = useState<ProspectusRecord | null>(null);
+  const [scheduleTarget, setScheduleTarget] = useState<ProspectusRecord | null>(
+    null,
+  );
   const [deleteTarget, setDeleteTarget] = useState<ProspectusRecord | null>(
     null,
   );
@@ -401,17 +402,12 @@ export default function ProspectusPage() {
       feedback.error(extractApiError(err, 'Failed to duplicate field')),
   });
 
-  const updateSessionsMutation = useMutation({
-    mutationFn: ({ id, patch }: { id: string; patch: SessionsPerWeekPatch }) =>
+  // The focused modal owns the user feedback for this mutation; keep the
+  // invalidation here so timetable plot options never stay stale.
+  const updateScheduleMutation = useMutation({
+    mutationFn: ({ id, patch }: { id: string; patch: MeetingPatternPatch }) =>
       updateProspectus(id, patch),
-    onSuccess: () => {
-      feedback.success('Sessions per week updated.');
-      invalidateAfterProspectusChange();
-    },
-    onError: (err: unknown) =>
-      feedback.error(
-        extractApiError(err, 'Failed to update sessions per week'),
-      ),
+    onSuccess: () => invalidateAfterProspectusChange(),
   });
 
   // ── Bulk action: activate/deactivate ALL visible (quick path) ──
@@ -583,6 +579,13 @@ export default function ProspectusPage() {
     setEditing(detailLive);
     handleCloseDetail();
     setModalOpen(true);
+  };
+
+  // Keep the drawer mounted behind the focused window so the refreshed
+  // pattern is visible as soon as the window closes.
+  const handleEditScheduleFromDetail = () => {
+    if (!detailLive || !canWrite) return;
+    setScheduleTarget(detailLive);
   };
 
   const handleEditSubjectFromDetail = () => {
@@ -1397,14 +1400,12 @@ export default function ProspectusPage() {
             duplicateSlotMutation.variables === detailLive.prospectusId
           }
           onEditPlacement={handleEditFromDetail}
+          onEditSchedule={handleEditScheduleFromDetail}
           onEditSubject={handleEditSubjectFromDetail}
           onFillSlot={handleFillSlotFromDetail}
           onDuplicateSlot={() => handleDuplicateSlot(detailLive)}
           onToggleActive={handleToggleFromDetail}
           onDelete={handleDeleteFromDetail}
-          onSaveSessions={(id, patch) =>
-            updateSessionsMutation.mutateAsync({ id, patch }).then(() => undefined)
-          }
         />
       )}
 
@@ -1455,6 +1456,17 @@ export default function ProspectusPage() {
           isPending={fillSlotMutation.isPending}
         />
       )}
+
+      {/* ── Focused meeting-pattern window ── */}
+      <ProspectusScheduleModal
+        open={!!scheduleTarget}
+        onClose={() => setScheduleTarget(null)}
+        entry={scheduleTarget}
+        canWrite={canWrite}
+        onSave={(id, patch) =>
+          updateScheduleMutation.mutateAsync({ id, patch }).then(() => undefined)
+        }
+      />
 
       {/* ── Copy from… modal ── */}
       {canWrite && (

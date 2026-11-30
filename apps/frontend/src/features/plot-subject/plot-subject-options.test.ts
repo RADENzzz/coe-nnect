@@ -153,6 +153,91 @@ test('a subject shared by two programs exposes both program departments and uniq
   ]);
 });
 
+test('carries prospectus minutes into plot options', () => {
+  const options = buildPlotSubjectOptions(
+    [
+      {
+        subjectId: 's1',
+        subjectCode: 'CE 1',
+        title: 'Subject',
+        lectureUnits: 3,
+        labUnits: 1,
+      },
+    ],
+    [
+      {
+        subjectId: 's1',
+        programId: 'p1',
+        yearLevel: 1,
+        semester: '1st',
+        isActive: true,
+        lectureSessionsPerWeek: 2,
+        lectureMinutesPerSession: 90,
+        labSessionsPerWeek: 1,
+        labMinutesPerSession: 120,
+      },
+    ],
+    [{ programId: 'p1', deptId: 'd1', isActive: true }],
+  );
+
+  assert.equal(options[0].lectureMinutesPerSession, 90);
+  assert.equal(options[0].labMinutesPerSession, 120);
+});
+
+test('selects duplicate prospectus minutes deterministically regardless of input order', () => {
+  const subjects = [
+    {
+      subjectId: 's1',
+      subjectCode: 'CE 1',
+      title: 'Subject',
+      lectureUnits: 3,
+      labUnits: 1,
+    },
+  ];
+  const programs = [
+    { programId: 'p2', deptId: 'd2', isActive: true },
+    { programId: 'p1', deptId: 'd1', isActive: true },
+  ];
+  const rows: PlotProspectusRow[] = [
+    {
+      prospectusId: '2',
+      subjectId: 's1',
+      programId: 'p2',
+      yearLevel: 2,
+      semester: '2nd',
+      isActive: true,
+      lectureMinutesPerSession: 120,
+      labMinutesPerSession: 300,
+    },
+    {
+      prospectusId: '1',
+      subjectId: 's1',
+      programId: 'p1',
+      yearLevel: 1,
+      semester: '1st',
+      isActive: true,
+      lectureMinutesPerSession: 90,
+      labMinutesPerSession: 180,
+    },
+  ];
+
+  const [first] = buildPlotSubjectOptions(subjects, rows, programs);
+  const [reversed] = buildPlotSubjectOptions(
+    subjects,
+    [...rows].reverse(),
+    programs,
+  );
+
+  assert.equal(first.lectureMinutesPerSession, 90);
+  assert.equal(first.labMinutesPerSession, 180);
+  assert.equal(reversed.lectureMinutesPerSession, 90);
+  assert.equal(reversed.labMinutesPerSession, 180);
+  assert.deepEqual(
+    [...(reversed.prospectusDeptIds ?? [])].sort(),
+    [...(first.prospectusDeptIds ?? [])].sort(),
+  );
+});
+
 test('plot schedule department follows the acting department head', () => {
   assert.equal(
     resolvePlotScheduleDeptId('1', {
@@ -300,4 +385,26 @@ test('plot modal renders conditional provenance under the picker and destination
   assert.match(modal, /Destination:/);
   assert.doesNotMatch(modal, /setProvenance|localToast|toastState/);
   assert.doesNotMatch(modal, /\b(alert|confirm|prompt)\s*\(/);
+});
+
+test('plot submit uses rotating progress words for checking, saving, and plotting', () => {
+  const modal = read(
+    'apps/frontend/src/features/plot-subject/PlotSubjectModal.tsx',
+  );
+
+  assert.match(
+    modal,
+    /import \{ ProgressWords, PROGRESS_WORDS \} from '\.\.\/\.\.\/components\/ui\/ProgressWords'/,
+  );
+  assert.match(modal, /PROGRESS_WORDS\.checking/);
+  assert.match(modal, /PROGRESS_WORDS\.saving/);
+  assert.match(modal, /PROGRESS_WORDS\.plotting/);
+  assert.match(
+    modal,
+    /\[\s*`Plotting \$\{multiCount\}…`,\s*\.\.\.PROGRESS_WORDS\.plotting\.slice\(1\),?\s*\]/,
+  );
+  assert.doesNotMatch(modal, /'Checking…'|'Saving…'|'Plotting…'/);
+  assert.doesNotMatch(modal, /border-white\/40|animate-spin/);
+  assert.match(modal, /disabled=\{submitDisabled\}/);
+  assert.match(modal, /disabled=\{submitting\}/);
 });

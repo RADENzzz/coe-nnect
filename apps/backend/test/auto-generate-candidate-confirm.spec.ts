@@ -1,5 +1,7 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { AutoGenerateService } from '../src/modules/scheduling/services/auto-generate.service';
+import { ConstraintsService } from '../src/modules/constraints/constraints.service';
+import { RuleContextBuilder } from '../src/modules/scheduling/services/rule-context.builder';
 import {
   buildAutoGenerateToken,
   candidateFingerprint,
@@ -208,6 +210,7 @@ describe('AutoGenerateService.confirmAutoGenerateCandidate', () => {
       builder.in = record('in');
       builder.like = record('like');
       builder.or = record('or');
+      builder.not = record('not');
       builder.order = record('order');
       builder.maybeSingle = jest.fn(async () => {
         const queue = queues[table] ?? [];
@@ -236,17 +239,25 @@ describe('AutoGenerateService.confirmAutoGenerateCandidate', () => {
     ownUnscheduled?: any[];
     validation?: { hardFailures: any[]; softWarnings: any[] };
     problem?: any;
+    useRealDurationValidation?: boolean;
+    skipValidationStub?: boolean;
   } = {}) {
     const rpc = options.rpc ?? makeRpc();
     const { from, calls } = makeFrom(options.tableResponses ?? {});
     const db = { from, rpc };
     const supabase = { getAdminClient: jest.fn(() => db) };
+    const constraints = options.useRealDurationValidation
+      ? new ConstraintsService()
+      : { evaluate: jest.fn() };
+    const ruleContextBuilder = options.useRealDurationValidation
+      ? new RuleContextBuilder(supabase as any)
+      : { build: jest.fn() };
 
     const service = new AutoGenerateService(
       supabase as any,
       { solve: jest.fn() } as any,
-      { evaluate: jest.fn() } as any,
-      { build: jest.fn() } as any,
+      constraints as any,
+      ruleContextBuilder as any,
       { findUnplottedMinors: jest.fn() } as any,
       { dispatch: jest.fn().mockResolvedValue(undefined) } as any,
       {
@@ -267,18 +278,93 @@ describe('AutoGenerateService.confirmAutoGenerateCandidate', () => {
     jest
       .spyOn(service as any, 'getOwnAutoDraftUnscheduledRows')
       .mockResolvedValue(ownUnscheduled);
-    jest
-      .spyOn(service as any, 'validateGeneratedSchedule')
-      .mockResolvedValue(
-        options.validation ?? { hardFailures: [], softWarnings: [] },
-      );
+    if (!options.skipValidationStub) {
+      jest
+        .spyOn(service as any, 'validateGeneratedSchedule')
+        .mockResolvedValue(
+          options.validation ?? { hardFailures: [], softWarnings: [] },
+        );
+    }
     mockProblem(service, options.problem);
 
-    return { service, supabase, db, from, calls, rpc };
+    return {
+      service,
+      supabase,
+      db,
+      from,
+      calls,
+      rpc,
+      constraints,
+      ruleContextBuilder,
+    };
   }
 
+  // Real rule evaluation needs resolvable catalog rows. The DB prospectus row
+  // deliberately disagrees with the generated candidate's problem: only the
+  // explicit expected duration carried by validation can accept a 90-minute
+  // block when the database says 120.
+  const durationSubjectRow = {
+    subject_id: 'sub-1',
+    subject_code: 'TEST 101',
+    title: 'Test Subject',
+    total_units: 3,
+    lecture_units: 3,
+    lab_units: 0,
+    required_room_type: null,
+    dept_id: deptId,
+  };
+  const durationValidationTableResponses = {
+    // Confirm's Step 4 loads an array; RuleContextBuilder later loads one row.
+    subject: [
+      { data: [durationSubjectRow], error: null },
+      { data: durationSubjectRow, error: null },
+    ],
+    program: {
+      data: [{ program_id: 'prog-1', is_active: true }],
+      error: null,
+    },
+    faculty: {
+      data: {
+        faculty_id: 'fac-1',
+        first_name: 'Test',
+        last_name: 'Faculty',
+        dept_id: deptId,
+        classification: 'regular',
+        designation_id: null,
+        required_hours: 18,
+      },
+      error: null,
+    },
+    room: {
+      data: {
+        room_id: 'room-1',
+        room_number: 'R1',
+        building: 'Test Hall',
+        room_type: 'laboratory',
+        capacity: 30,
+        dept_id: deptId,
+      },
+      error: null,
+    },
+    prospectus: {
+      data: [
+        {
+          prospectus_id: 'db-prospectus',
+          subject_id: 'sub-1',
+          program_id: 'prog-1',
+          year_level: 1,
+          semester: '1st',
+          is_active: true,
+          lecture_minutes_per_session: 120,
+          lab_minutes_per_session: 180,
+        },
+      ],
+      error: null,
+    },
+  };
+
   it('rejects a stale generationToken with 409 and writes nothing', async () => {
-    const { service, from } = makeService();
+    const { service, from, ruleContextBuilder } = makeService();
     const staleToken = makeToken([
       {
         ...baseOwnDraftRows[0],
@@ -297,6 +383,43 @@ describe('AutoGenerateService.confirmAutoGenerateCandidate', () => {
       .filter(([table]) => table === 'schedule')
       .length;
     expect(scheduleWrites).toBe(0);
+    expect(ruleContextBuilder.build).not.toHaveBeenCalled();
+  });
+
+  it('passes one request-scoped cache to every confirm revalidation build', async () => {
+    const problem = {
+      ...baseProblem,
+      prospectus: [
+        {
+          ...baseProblem.prospectus[0],
+          lecture_minutes_per_session: 90,
+          lab_minutes_per_session: 120,
+        },
+      ],
+    };
+    const { service, ruleContextBuilder } = makeService({
+      problem,
+      tableResponses: durationValidationTableResponses,
+      useRealDurationValidation: true,
+      skipValidationStub: true,
+    });
+    const buildSpy = jest.spyOn(ruleContextBuilder, 'build');
+    const candidate = {
+      ...baseCandidate,
+      schedule: [{ ...baseCandidate.schedule[0], endTime: '09:30' }],
+    };
+
+    await expect(
+      service.confirmAutoGenerateCandidate(termId, deptId, userId, {
+        generationToken: makeToken(),
+        candidate: candidate as any,
+      }),
+    ).resolves.toEqual({ success: true });
+
+    const buildCalls = buildSpy.mock.calls.map(([input]) => input);
+    expect(buildCalls.length).toBeGreaterThan(0);
+    expect(buildCalls.every((call) => call.cache !== undefined)).toBe(true);
+    expect(new Set(buildCalls.map((call) => call.cache)).size).toBe(1);
   });
 
   it('rejects when the accept lock cannot be acquired with 409 and writes nothing', async () => {
@@ -887,6 +1010,89 @@ describe('AutoGenerateService.confirmAutoGenerateCandidate', () => {
     ).resolves.toEqual({ success: true });
   });
 
+  it('rejects a block longer than its prospectus-derived duration before any write', async () => {
+    const problem = {
+      ...baseProblem,
+      prospectus: [
+        {
+          ...baseProblem.prospectus[0],
+          lecture_minutes_per_session: 90,
+          lab_minutes_per_session: 120,
+        },
+      ],
+    };
+    // The stored prospectus row says 120 minutes, which would accept the
+    // tampered 120-minute block. Only the 90-minute map built from the
+    // generated problem can reject it.
+    const { service, calls, ruleContextBuilder } = makeService({
+      problem,
+      tableResponses: durationValidationTableResponses,
+      useRealDurationValidation: true,
+      skipValidationStub: true,
+    });
+    const buildSpy = jest.spyOn(ruleContextBuilder, 'build');
+    const candidate = {
+      ...baseCandidate,
+      schedule: [{ ...baseCandidate.schedule[0], endTime: '10:00' }],
+    };
+
+    const confirmPromise = service.confirmAutoGenerateCandidate(
+      termId,
+      deptId,
+      userId,
+      { generationToken: makeToken(), candidate: candidate as any },
+    );
+    await expect(confirmPromise).rejects.toBeInstanceOf(ConflictException);
+    await expect(confirmPromise).rejects.toThrow(/failed validation/i);
+    expect(buildSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ expectedDurationMinutes: 90 }),
+    );
+    expect(
+      (calls.schedule ?? []).filter(
+        (call) => call.op === 'insert' || call.op === 'delete',
+      ),
+    ).toHaveLength(0);
+  });
+
+  it('accepts its own generated block when duplicate prospectus rows disagree on minutes', async () => {
+    const problem = {
+      ...baseProblem,
+      prospectus: [
+        {
+          ...baseProblem.prospectus[0],
+          lecture_minutes_per_session: 90,
+          lab_minutes_per_session: 120,
+        },
+        {
+          ...baseProblem.prospectus[0],
+          prospectusId: 'prospectus-2',
+          lecture_minutes_per_session: 150,
+          lab_minutes_per_session: 180,
+        },
+      ],
+    };
+    const { service, calls } = makeService({
+      problem,
+      tableResponses: durationValidationTableResponses,
+      useRealDurationValidation: true,
+      skipValidationStub: true,
+    });
+    const candidate = {
+      ...baseCandidate,
+      schedule: [{ ...baseCandidate.schedule[0], endTime: '09:30' }],
+    };
+
+    await expect(
+      service.confirmAutoGenerateCandidate(termId, deptId, userId, {
+        generationToken: makeToken(),
+        candidate: candidate as any,
+      }),
+    ).resolves.toEqual({ success: true });
+    expect((calls.schedule ?? []).some((call) => call.op === 'insert')).toBe(
+      true,
+    );
+  });
+
   it('rejects a truncated candidate before any schedule write', async () => {
     const { service, from } = makeService({
       problem: labProblem,
@@ -1055,12 +1261,12 @@ describe('AutoGenerateService.confirmAutoGenerateCandidate', () => {
       p_term_id: Number(termId),
       p_dept_id: Number(deptId),
       p_user_id: userId,
-      p_ttl_seconds: 60,
+      p_ttl_seconds: 300,
     });
     expect(acquireCalls[1][1]).toEqual({
       p_term_id: Number(termId),
       p_user_id: userId,
-      p_ttl_seconds: 60,
+      p_ttl_seconds: 300,
     });
 
     const releaseCalls = rpcCalls(rpc, 'release_auto_generate_lock');
@@ -1096,7 +1302,7 @@ describe('AutoGenerateService.confirmAutoGenerateCandidate', () => {
       p_term_id: Number(termId),
       p_dept_id: Number(deptId),
       p_user_id: userId,
-      p_ttl_seconds: 60,
+      p_ttl_seconds: 300,
     });
   });
 

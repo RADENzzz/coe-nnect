@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { FacultyRequest } from '../approvals/entities/faculty-request.entity';
 import { Department } from '../departments/entities/department.entity';
@@ -14,6 +14,7 @@ import { Term } from '../terms/entities/term.entity';
 import { User } from '../users/entities/user.entity';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { SchedulingModule } from '../scheduling/scheduling.module';
+import { SystemConfigModule } from '../system-config/system-config.module';
 import { IdpChangeRequestService } from './idp-change-request.service';
 import { IdpClientService } from './idp-client.service';
 import { IdpController, IdpSyncController } from './idp.controller';
@@ -63,7 +64,8 @@ import { IdpProcessedEvent } from './entities/idp-processed-event.entity';
       IdpOutboxItem,
       IdpChangeRequest,
     ]),
-    SchedulingModule,
+    forwardRef(() => SchedulingModule),
+    SystemConfigModule,
   ],
   controllers: [IdpController, IdpSyncController],
   providers: [

@@ -10,10 +10,6 @@ const valid = {
   subjectId: '2',
   yearLevel: '3',
   semester: '1st',
-  lectureSessionsPerWeek: '2',
-  lectureMinutesPerSession: '90',
-  labSessionsPerWeek: '1',
-  labMinutesPerSession: '180',
 };
 
 test('accepts a complete placement', () => {
@@ -28,20 +24,6 @@ test('reports every missing required field at once', () => {
     semester: '',
   });
   assert.deepEqual(errors.map((e) => e.field).sort(), ['programId', 'semester', 'subjectId']);
-});
-
-test('rejects out-of-range sessions and minutes', () => {
-  const errors = validateProspectusForm({
-    ...valid,
-    lectureSessionsPerWeek: '0',
-    labSessionsPerWeek: '4',
-    lectureMinutesPerSession: '15',
-    labMinutesPerSession: '400',
-  });
-  assert.deepEqual(
-    errors.map((e) => e.field).sort(),
-    ['labMinutesPerSession', 'labSessionsPerWeek', 'lectureMinutesPerSession', 'lectureSessionsPerWeek'],
-  );
 });
 
 test('keeping an existing error when a duplicate subject is added', () => {

@@ -452,7 +452,7 @@ async function deanApprove(browser: Browser): Promise<{
   await expect(
     session.page.locator('[aria-label="Status messages"]'),
   ).toContainText(
-    `Approved — ${state.subjectCode} · ${state.sectionCode}. The entry is published.`,
+    `Approved — ${state.subjectCode} · ${state.sectionCode}. The entry is published and queued for IDP automatically.`,
   );
   await expect(drawer).toBeHidden();
   return session;

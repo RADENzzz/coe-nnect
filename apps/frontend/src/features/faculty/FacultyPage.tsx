@@ -11,7 +11,11 @@ import {
   type FacultyRecord,
 } from '../../api/faculty.api';
 import { fetchDepartments } from '../../api/departments.api';
-import { fetchDesignations } from '@/api/system-config.api';
+import { fetchDesignations, fetchSettings } from '@/api/system-config.api';
+import {
+  canManageFaculty,
+  facultyManagementSwitchKey,
+} from './faculty-management-access';
 import Icon from '../../components/ui/Icon';
 import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import ResponsiveTable, { type Column } from '../../components/ui/ResponsiveTable';
@@ -77,6 +81,17 @@ export default function FacultyPage() {
     profile?.role === 'college_secretary';
   const isDH = profile?.role === 'department_head';
   const myDeptId = profile?.dept_id != null ? String(profile.dept_id) : null;
+
+  // Fail closed while the relevant switch is loading: without a persisted
+  // `true`, Dean/Secretary and Department Head management stay off.
+  const { data: systemSettings } = useQuery({
+    queryKey: ['system-settings'],
+    queryFn: fetchSettings,
+    enabled: !!user,
+  });
+  const canManage = canManageFaculty(profile ?? null, systemSettings);
+  const switchGated =
+    !canManage && facultyManagementSwitchKey(profile?.role) !== null;
 
   const isForeign = useCallback(
     (f: FacultyRecord): boolean => {
@@ -145,12 +160,13 @@ export default function FacultyPage() {
 
   // Open/close form
   const openCreate = () => {
+    if (!canManage) return;
     setEditing(null);
     setMode('create');
   };
 
   const openEdit = (f: FacultyRecord) => {
-    if (isForeign(f)) return;
+    if (!canManage || isForeign(f)) return;
     setEditing(f);
     setMode('edit');
   };
@@ -192,7 +208,7 @@ export default function FacultyPage() {
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, searchQuery, detailFaculty]);
+  }, [mode, searchQuery, detailFaculty, canManage]);
 
   // Filtered list
   const filteredFaculty = useMemo(() => {
@@ -470,16 +486,19 @@ export default function FacultyPage() {
     `${f.firstName[0] ?? ''}${f.lastName[0] ?? ''}`.toUpperCase();
 
   const openQuals = (f: FacultyRecord) => {
+    if (!canManage) return;
     setQualFaculty(f);
     setQualOpen(true);
   };
 
   const openPrefs = (f: FacultyRecord) => {
+    if (!canManage) return;
     setPrefsFaculty(f);
     setPrefsOpen(true);
   };
 
   const openUnavail = (f: FacultyRecord) => {
+    if (!canManage) return;
     setUnavailFaculty(f);
     setUnavailOpen(true);
   };
@@ -597,6 +616,7 @@ export default function FacultyPage() {
   ];
 
   const requestToggle = (f: FacultyRecord) => {
+    if (!canManage) return;
     if (!f.isActive) {
       toggleMutation.mutate(f.facultyId);
       return;
@@ -605,7 +625,7 @@ export default function FacultyPage() {
   };
 
   const getActions = (f: FacultyRecord): RowAction[] => {
-    if (isForeign(f)) {
+    if (!canManage || isForeign(f)) {
       return [
         {
           label: 'Read only',
@@ -670,30 +690,34 @@ export default function FacultyPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <button
-            onClick={() => {
-              setError(null);
-              setSuccess(null);
-              idpSyncMutation.mutate();
-            }}
-            disabled={idpSyncMutation.isPending}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-lg border border-surface-variant bg-surface-container-lowest text-on-surface text-sm font-semibold hover:bg-surface-container-low transition shadow-sm disabled:opacity-60 disabled:cursor-not-allowed"
-            title="Pull the latest faculty roster, qualifications, and unavailability from IDP"
-          >
-            <Icon
-              name="sync"
-              size={18}
-              spin={idpSyncMutation.isPending}
-            />
-            {idpSyncMutation.isPending ? 'Refreshing…' : 'Refresh from IDP'}
-          </button>
-          <button
-            onClick={openCreate}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary text-on-primary text-sm font-semibold hover:opacity-90 transition shadow-sm"
-          >
-            <Icon name="add" size={18} />
-            New Faculty
-          </button>
+          {canManage && (
+            <>
+              <button
+                onClick={() => {
+                  setError(null);
+                  setSuccess(null);
+                  idpSyncMutation.mutate();
+                }}
+                disabled={idpSyncMutation.isPending}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-lg border border-surface-variant bg-surface-container-lowest text-on-surface text-sm font-semibold hover:bg-surface-container-low transition shadow-sm disabled:opacity-60 disabled:cursor-not-allowed"
+                title="Pull the latest faculty roster, qualifications, and unavailability from IDP"
+              >
+                <Icon
+                  name="sync"
+                  size={18}
+                  spin={idpSyncMutation.isPending}
+                />
+                {idpSyncMutation.isPending ? 'Refreshing…' : 'Refresh from IDP'}
+              </button>
+              <button
+                onClick={openCreate}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary text-on-primary text-sm font-semibold hover:opacity-90 transition shadow-sm"
+              >
+                <Icon name="add" size={18} />
+                New Faculty
+              </button>
+            </>
+          )}
         </div>
       </div>
 
@@ -874,6 +898,16 @@ export default function FacultyPage() {
         </div>
       )}
 
+      {switchGated && (
+        <div className="flex items-start gap-2 p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs">
+          <Icon name="info" size={16} className="mt-0.5 shrink-0" />
+          <span>
+            Faculty management is disabled in System Settings for your role.
+            Faculty records are read-only.
+          </span>
+        </div>
+      )}
+
       {/* ── Table ── */}
       {filteredFaculty.length === 0 && hasAnyFilter && !isLoading ? (
         <div className="rounded-xl border border-dashed border-surface-variant bg-surface-container-lowest py-16 text-center">
@@ -950,6 +984,7 @@ export default function FacultyPage() {
               )
             : false
         }
+        canManage={canManage}
         onEdit={() => {
           if (detailFaculty) openEdit(detailFaculty);
         }}
@@ -960,7 +995,7 @@ export default function FacultyPage() {
         }
         onToggleActive={() => detailFaculty && requestToggle(detailFaculty)}
         onDelete={
-          isCollegeWide || isDH
+          canManage && (isCollegeWide || isDH)
             ? () => detailFaculty && setDeleteTarget(detailFaculty)
             : undefined
         }

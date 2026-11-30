@@ -18,6 +18,7 @@ import { UpdateFacultyDto } from './dto/update-faculty.dto';
 import { CreateQualificationDto } from './dto/create-qualification.dto';
 import { UpdateQualificationDto } from './dto/update-qualification.dto';
 import { BulkDeleteQualificationsDto } from './dto/bulk-delete-qualifications.dto';
+import { BulkAddQualificationsDto } from './dto/bulk-add-qualifications.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -127,6 +128,20 @@ export class FacultyController {
   }
 
   @Roles('college_dean', 'college_secretary', 'department_head')
+  @Post(':id/qualifications/bulk-add')
+  @Auditable({
+    action: 'faculty.qualification.bulk_add',
+    source: 'Faculty',
+  })
+  async bulkAddQualifications(
+    @Param('id') id: string,
+    @Body() dto: BulkAddQualificationsDto,
+    @Req() req: any,
+  ) {
+    return { data: await this.faculty.addQualifications(id, dto, req.profile) };
+  }
+
+  @Roles('college_dean', 'college_secretary', 'department_head')
   @Post(':id/qualifications/bulk-delete')
   @Auditable({
     action: 'faculty.qualification.bulk_delete',
@@ -220,8 +235,9 @@ export class FacultyController {
   async addUnavailability(
     @Param('id') id: string,
     @Body() dto: CreateFacultyUnavailabilityDto,
+    @Req() req: any,
   ) {
-    const data = await this.faculty.addUnavailability(id, dto);
+    const data = await this.faculty.addUnavailability(id, dto, req.profile);
     return { data };
   }
 
@@ -235,8 +251,14 @@ export class FacultyController {
     @Param('id') id: string,
     @Param('uid') uid: string,
     @Body() dto: UpdateFacultyUnavailabilityDto,
+    @Req() req: any,
   ) {
-    const data = await this.faculty.updateUnavailability(id, uid, dto);
+    const data = await this.faculty.updateUnavailability(
+      id,
+      uid,
+      dto,
+      req.profile,
+    );
     return { data };
   }
 
@@ -249,8 +271,13 @@ export class FacultyController {
   async removeUnavailability(
     @Param('id') id: string,
     @Param('uid') uid: string,
+    @Req() req: any,
   ) {
-    const data = await this.faculty.removeUnavailability(id, uid);
+    const data = await this.faculty.removeUnavailability(
+      id,
+      uid,
+      req.profile,
+    );
     return { data };
   }
 

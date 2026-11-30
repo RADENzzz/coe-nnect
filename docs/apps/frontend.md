@@ -70,6 +70,8 @@ All application routes except the public landing page, login, maintenance page, 
 - **`viewer`** is a legacy role. It maps to the department-head navigation but is not used by the demo accounts.
 - **`administrator`** is the hidden developer account. `DeanRouteGuard` redirects it to `/dean/dev-tools` from every other dean route, and its navigation contains only Dev Tools.
 
+Faculty add/edit/delete, IDP refresh, and the qualification, preference, and record-card controls are hidden when the caller's System Settings switch is off (both switches default to off): `dean_secretary_faculty_management_enabled` for the Dean and Secretary, and `department_head_faculty_management_enabled` for Department Heads. The page reads the same `['system-settings']` query as the settings screen and fails closed while it loads. Department Heads are scoped to their own department when their switch is enabled; the backend enforces the same rule.
+
 ## Authentication and session
 
 1. The login page renders the Cap widget against `<API base>/v1/auth/cap/`.

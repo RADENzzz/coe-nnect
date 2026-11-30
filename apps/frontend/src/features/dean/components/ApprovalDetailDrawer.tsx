@@ -135,7 +135,7 @@ function decisionEffect(target: RequestTarget, action: DecisionAction): string {
     return 'The entry was returned to Draft.';
   }
   if (target.kind === 'publish') {
-    return 'The entry is published. Send to IDP remains a separate manual step.';
+    return 'The entry is published and queued for IDP automatically. Use Send to IDP to replay it.';
   }
   return 'The entry is back in Draft and editable.';
 }

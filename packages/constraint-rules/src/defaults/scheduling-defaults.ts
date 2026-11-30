@@ -21,8 +21,10 @@ export const SCHEDULING_SETTING_DEFAULTS = {
   visiting_lecturer_max_hours: 24,
   release_hours_granularity: 3,
   lab_split_hours: 3,
-  lecture_block_minutes: 90,
+  lecture_block_minutes: 60,
   end_hour_alignment_weight: 0,
+  dean_secretary_faculty_management_enabled: false,
+  department_head_faculty_management_enabled: false,
 } as const;
 
 export type SchedulingSettingKey = keyof typeof SCHEDULING_SETTING_DEFAULTS;
