@@ -778,8 +778,9 @@ export class FacultyService {
   async addUnavailability(
     facultyId: string,
     dto: CreateFacultyUnavailabilityDto,
+    profile: User,
   ): Promise<FacultyUnavailability> {
-    const faculty = await this.findOne(facultyId);
+    const faculty = await this.assertOwnership(facultyId, profile);
     await this.departments.assertDepartmentActive(faculty.deptId);
 
     if (dto.startTime >= dto.endTime) {
@@ -805,8 +806,9 @@ export class FacultyService {
     facultyId: string,
     unavailabilityId: string,
     dto: UpdateFacultyUnavailabilityDto,
+    profile: User,
   ): Promise<FacultyUnavailability> {
-    const faculty = await this.findOne(facultyId);
+    const faculty = await this.assertOwnership(facultyId, profile);
     await this.departments.assertDepartmentActive(faculty.deptId);
 
     const found = await this.unavailabilityRepo.findOne({
@@ -838,8 +840,9 @@ export class FacultyService {
   async removeUnavailability(
     facultyId: string,
     unavailabilityId: string,
+    profile: User,
   ): Promise<{ success: boolean }> {
-    const faculty = await this.findOne(facultyId);
+    const faculty = await this.assertOwnership(facultyId, profile);
     await this.departments.assertDepartmentActive(faculty.deptId);
 
     const found = await this.unavailabilityRepo.findOne({
