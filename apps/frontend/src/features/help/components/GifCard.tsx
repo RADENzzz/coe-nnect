@@ -9,12 +9,13 @@ import {
 interface Props {
   title: string;
   gif: string;
+  video?: string;
   steps: string[];
   duration?: string;
   category: WalkthroughCategory;
 }
 
-export function GifCard({ title, gif, steps, duration, category }: Props) {
+export function GifCard({ title, gif, video, steps, duration, category }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
   const [errored, setErrored] = useState(false);
@@ -46,7 +47,8 @@ export function GifCard({ title, gif, steps, duration, category }: Props) {
     return () => window.removeEventListener('keydown', onKey);
   }, [lightbox]);
 
-  const showPreview = errored || !gif;
+  const hasVideo = !!video;
+  const showPreview = errored || (!gif && !hasVideo);
 
   return (
     <>
@@ -69,58 +71,71 @@ export function GifCard({ title, gif, steps, duration, category }: Props) {
                   </span>
                 )}
                 <span className="rounded-full border border-outline-variant px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-on-surface-variant">
-                  {showPreview ? 'Preview' : 'GIF'}
+                  {hasVideo ? 'Video' : showPreview ? 'Preview' : 'GIF'}
                 </span>
               </div>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => loaded && !errored && setLightbox(true)}
-            className={`relative aspect-video w-full overflow-hidden ${
-              loaded && !errored ? 'bg-slate-900' : 'bg-surface-container-low'
-            }`}
-            aria-label={
-              loaded && !errored
-                ? `View ${title} fullscreen`
-                : `${title} animated preview`
-            }
-          >
-            {!visible ? (
-              <div className="animate-shimmer h-full w-full" />
-            ) : showPreview ? (
-              <WalkthroughPreview
-                title={title}
-                category={category}
-                steps={steps}
+          {hasVideo ? (
+            <div className="relative aspect-video w-full overflow-hidden bg-black">
+              <video
+                src={video}
+                controls
+                playsInline
+                preload="metadata"
+                aria-label={`${title} video tutorial`}
+                className="h-full w-full object-contain"
               />
-            ) : (
-              <>
-                {!loaded && <div className="animate-shimmer absolute inset-0" />}
-                <img
-                  src={gif}
-                  alt={`${title} walkthrough`}
-                  loading="lazy"
-                  onLoad={() => setLoaded(true)}
-                  onError={() => setErrored(true)}
-                  className={`h-full w-full object-cover transition-all duration-500 ${
-                    loaded
-                      ? 'scale-100 opacity-100 group-hover:scale-105'
-                      : 'scale-105 opacity-0'
-                  }`}
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => loaded && !errored && setLightbox(true)}
+              className={`relative aspect-video w-full overflow-hidden ${
+                loaded && !errored ? 'bg-slate-900' : 'bg-surface-container-low'
+              }`}
+              aria-label={
+                loaded && !errored
+                  ? `View ${title} fullscreen`
+                  : `${title} animated preview`
+              }
+            >
+              {!visible ? (
+                <div className="animate-shimmer h-full w-full" />
+              ) : showPreview ? (
+                <WalkthroughPreview
+                  title={title}
+                  category={category}
+                  steps={steps}
                 />
-                {loaded && (
-                  <span className="pointer-events-none absolute bottom-2 right-2 flex items-center gap-1 bg-black/60 px-2 py-1 text-[10px] font-medium uppercase tracking-wider text-white opacity-0 transition-opacity group-hover:opacity-100">
-                    <span className="material-symbols-outlined text-[12px]">
-                      zoom_in
+              ) : (
+                <>
+                  {!loaded && <div className="animate-shimmer absolute inset-0" />}
+                  <img
+                    src={gif}
+                    alt={`${title} walkthrough`}
+                    loading="lazy"
+                    onLoad={() => setLoaded(true)}
+                    onError={() => setErrored(true)}
+                    className={`h-full w-full object-cover transition-all duration-500 ${
+                      loaded
+                        ? 'scale-100 opacity-100 group-hover:scale-105'
+                        : 'scale-105 opacity-0'
+                    }`}
+                  />
+                  {loaded && (
+                    <span className="pointer-events-none absolute bottom-2 right-2 flex items-center gap-1 bg-black/60 px-2 py-1 text-[10px] font-medium uppercase tracking-wider text-white opacity-0 transition-opacity group-hover:opacity-100">
+                      <span className="material-symbols-outlined text-[12px]">
+                        zoom_in
+                      </span>
+                      Expand
                     </span>
-                    Expand
-                  </span>
-                )}
-              </>
-            )}
-          </button>
+                  )}
+                </>
+              )}
+            </button>
+          )}
 
           <ol className="space-y-2 px-4 py-4 text-sm text-on-surface-variant">
             {steps.map((step, i) => (
