@@ -12,6 +12,7 @@ import { FacultyController } from './faculty.controller';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { DepartmentsModule } from '../departments/departments.module';
+import { SystemConfigModule } from '../system-config/system-config.module';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { DepartmentsModule } from '../departments/departments.module';
     ]),
     NotificationsModule,
     DepartmentsModule,
+    SystemConfigModule,
   ],
   controllers: [FacultyController],
   providers: [FacultyService, RolesGuard],
