@@ -496,6 +496,16 @@ export class IdpSyncService {
   ): Promise<number> {
     let added = 0;
     for (const row of rows) {
+      if (!row || typeof row !== 'object' || Array.isArray(row)) {
+        summary.errors.push({
+          code: 'validation_error',
+          message: 'Malformed IDP qualification row was skipped.',
+          wmsu_id: faculty.wmsuId,
+          employee_id: faculty.employeeId,
+        });
+        continue;
+      }
+
       const subjectCode = normalizeKey(row.subject_code);
       if (!subjectCode) continue;
       const subjectId = subjectMap.get(subjectCode);

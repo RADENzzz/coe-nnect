@@ -430,6 +430,32 @@ describe('IdpSyncService — Milestone 1', () => {
     });
   });
 
+  it('skips a malformed embedded qualification row without aborting the sync', async () => {
+    client.listFaculty.mockResolvedValue([
+      rosterRecord({
+        qualifications: [null, { subject_code: 'CPE 111' }] as any,
+      }),
+    ]);
+
+    const summary = await service.syncFaculty({ includeQualifications: true });
+
+    expect(client.listQualifications).not.toHaveBeenCalled();
+    expect(summary.qualificationsAdded).toBe(1);
+    expect(summary.errors).toEqual([
+      expect.objectContaining({
+        code: 'validation_error',
+        message: expect.stringContaining('Malformed IDP qualification row'),
+        wmsu_id: '2019-00123',
+      }),
+    ]);
+    expect(qualRepo.rows).toHaveLength(1);
+    expect(qualRepo.rows[0]).toMatchObject({
+      facultyId: '1',
+      subjectId: '10',
+      sourceSystem: 'IDP',
+    });
+  });
+
   it('treats an empty embedded qualification array as no qualifications', async () => {
     client.listFaculty.mockResolvedValue([
       rosterRecord({ qualifications: [] }),
