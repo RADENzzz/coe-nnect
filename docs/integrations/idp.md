@@ -24,7 +24,7 @@ The IDP deployment is a **desktop application that can work offline**. The integ
 | Change-request ack outbox                        | CoE-NNECT → IDP desktop      | Implemented         |
 | Durable webhook idempotency                      | Local                        | Implemented         |
 | Faculty roster sync (Pattern A fallback)         | IDP → CoE-NNECT              | Implemented (fallback) |
-| Qualification sync (Pattern A)                   | IDP → CoE-NNECT              | Implemented (fallback) |
+| Qualification sync (Pattern A)                   | IDP → CoE-NNECT              | Implemented (embedded with endpoint fallback) |
 | Unavailability sync (Pattern A)                  | IDP → CoE-NNECT              | Implemented (fallback) |
 | Faculty change webhook                           | IDP → CoE-NNECT              | Implemented         |
 | Change-request webhook                           | IDP → CoE-NNECT              | Implemented         |
@@ -96,6 +96,7 @@ flowchart LR
 2. Bearer API key for CoE-NNECT outbound calls.
 3. Confirmation that these paths exist (or the agreed alternatives):
    - `GET /faculty?department_code=&updated_since=`
+   - A faculty record may include `qualifications[]`; when it does, CoE-NNECT skips the per-faculty qualification call.
    - `GET /faculty/{key}/qualifications`
    - `GET /faculty/{key}/unavailability?term_code=`
    - `POST /schedules/published`
@@ -442,7 +443,7 @@ CoE-NNECT calls these with `Authorization: Bearer <IDP_API_KEY>` and an `X-Reque
 | Method | Path                                    | Purpose              |
 | ------ | --------------------------------------- | -------------------- |
 | `GET`  | `/faculty?department_code=&updated_since=` | Roster pull          |
-| `GET`  | `/faculty/{key}/qualifications`          | Qualification pull   |
+| `GET`  | `/faculty/{key}/qualifications`          | Qualification pull fallback when the roster omits qualifications |
 | `GET`  | `/faculty/{key}/unavailability?term_code=` | Unavailability pull  |
 | `POST` | `/schedules/published`                   | Published-schedule push |
 | `POST` | `/faculty-requests`                      | Faculty-request status |
@@ -605,7 +606,7 @@ npx jest --runInBand test/idp.service.spec.ts test/idp-outbox.service.spec.ts te
 4. Subject code format / mapping.
 5. Section code format / mapping.
 6. Term code format (`YYYY-YYYY-semester`).
-7. Whether IDP tracks qualifications and their shape.
+7. Qualification shape: embedded `qualifications[]` with `subject_code` is supported; `subject_name` is informational.
 8. Whether IDP tracks unavailability and whether it is weekly recurring.
 9. Retry/ack expectations and the offline timestamp tolerance (contract allows up to 24 hours).
 10. PII retention requirements.
