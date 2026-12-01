@@ -52,6 +52,11 @@ type RosterCounters = {
   errors: IdpSyncError[];
 };
 
+type AppliedFaculty = {
+  faculty: Faculty;
+  record: IdpFacultyRecord;
+};
+
 /**
  * Milestone 1 — faculty roster, qualifications, and unavailability sync.
  *
@@ -221,23 +226,30 @@ export class IdpSyncService {
 
     const eligible = await this.applyRoster(records, departmentMap, summary);
 
-    // Qualifications (contract 5.2) and unavailability (5.3) are per-faculty
-    // IDP calls. Sync them for every eligible faculty; a failure in one
-    // faculty must not abort the roster.
+    // Qualifications (contract 5.2) are embedded in the roster when IDP
+    // provides them; otherwise they are a per-faculty IDP call. Sync them for
+    // every eligible faculty; a failure in one faculty must not abort the
+    // roster. Unavailability (5.3) remains a per-faculty IDP call.
     const withQualifications = options.includeQualifications !== false;
     if (withQualifications) {
       const subjectMap = await this.loadSubjectMap();
-      for (const faculty of eligible) {
-        summary.qualificationsAdded += await this.syncQualifications(
-          faculty,
-          subjectMap,
-          summary,
-        );
+      for (const { faculty, record } of eligible) {
+        const embeddedRows = Array.isArray(record.qualifications)
+          ? record.qualifications
+          : null;
+        summary.qualificationsAdded += embeddedRows
+          ? await this.applyQualificationRows(
+              faculty,
+              embeddedRows,
+              subjectMap,
+              summary,
+            )
+          : await this.syncQualifications(faculty, subjectMap, summary);
       }
     }
 
     if (options.includeUnavailability && termId !== null) {
-      for (const faculty of eligible) {
+      for (const { faculty } of eligible) {
         summary.unavailabilitySynced += await this.syncUnavailability(
           faculty,
           options.termCode as string,
@@ -301,8 +313,8 @@ export class IdpSyncService {
     records: IdpFacultyRecord[],
     departmentMap: Map<string, string>,
     summary: RosterCounters,
-  ): Promise<Faculty[]> {
-    const eligible: Faculty[] = [];
+  ): Promise<AppliedFaculty[]> {
+    const eligible: AppliedFaculty[] = [];
 
     for (const record of records) {
       const keys = {
@@ -319,7 +331,7 @@ export class IdpSyncService {
 
         const result = await this.applyFacultyRecord(record, departmentMap);
         summary[result.outcome] += 1;
-        eligible.push(result.faculty);
+        eligible.push({ faculty: result.faculty, record });
       } catch (err) {
         const error = this.toSyncError(err, keys);
         if (err instanceof IdpError && err.getStatus() === 409) {
@@ -473,8 +485,27 @@ export class IdpSyncService {
       return 0;
     }
 
+    return this.applyQualificationRows(faculty, rows, subjectMap, summary);
+  }
+
+  private async applyQualificationRows(
+    faculty: Faculty,
+    rows: IdpFacultyQualification[],
+    subjectMap: Map<string, string>,
+    summary: IdpFacultySyncSummary,
+  ): Promise<number> {
     let added = 0;
     for (const row of rows) {
+      if (!row || typeof row !== 'object' || Array.isArray(row)) {
+        summary.errors.push({
+          code: 'validation_error',
+          message: 'Malformed IDP qualification row was skipped.',
+          wmsu_id: faculty.wmsuId,
+          employee_id: faculty.employeeId,
+        });
+        continue;
+      }
+
       const subjectCode = normalizeKey(row.subject_code);
       if (!subjectCode) continue;
       const subjectId = subjectMap.get(subjectCode);
