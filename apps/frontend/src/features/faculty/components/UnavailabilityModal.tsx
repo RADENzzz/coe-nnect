@@ -22,6 +22,7 @@ interface Props {
   onClose: () => void;
   faculty: FacultyRecord | null;
   termId?: string;
+  readOnly?: boolean;
 }
 
 const DAY_ORDER: FullDayName[] = [
@@ -87,6 +88,7 @@ export default function UnavailabilityModal({
   onClose,
   faculty,
   termId,
+  readOnly = false,
 }: Props) {
   const qc = useQueryClient();
   const feedback = useFeedback();
@@ -364,40 +366,50 @@ export default function UnavailabilityModal({
         onClose={handleRequestClose}
         title="Faculty Unavailability"
         description={
-          faculty ? `${faculty.lastName}, ${faculty.firstName}` : undefined
+          faculty ? `${faculty.lastName}, ${faculty.firstName}${readOnly ? ' (view only)' : ''}` : undefined
         }
         size="lg"
         footer={
-          <>
-            {hasChanges && (
-              <span className="mr-auto text-xs text-slate-500 self-center">
-                <span className="text-emerald-700 font-semibold">
-                  +{diff.added}
-                </span>
-                {' / '}
-                <span className="text-rose-700 font-semibold">
-                  −{diff.removed}
-                </span>
-                {' pending'}
-              </span>
-            )}
+          readOnly ? (
             <button
               type="button"
-              onClick={handleRequestClose}
-              disabled={isSaving}
-              className="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 transition disabled:opacity-50 rounded-lg active:scale-[0.98]"
+              onClick={onClose}
+              className="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 transition rounded-lg active:scale-[0.98]"
             >
               Close
             </button>
-            <button
-              type="button"
-              onClick={handleSave}
-              disabled={isSaving || isLoading || !hasChanges}
-              className="px-4 py-2 text-sm font-semibold bg-primary text-white hover:opacity-90 transition disabled:opacity-50 rounded-lg flex items-center gap-2 active:scale-[0.98]"
-            >
-              {saveLabel}
-            </button>
-          </>
+          ) : (
+            <>
+              {hasChanges && (
+                <span className="mr-auto text-xs text-slate-500 self-center">
+                  <span className="text-emerald-700 font-semibold">
+                    +{diff.added}
+                  </span>
+                  {' / '}
+                  <span className="text-rose-700 font-semibold">
+                    −{diff.removed}
+                  </span>
+                  {' pending'}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={handleRequestClose}
+                disabled={isSaving}
+                className="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 transition disabled:opacity-50 rounded-lg active:scale-[0.98]"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={handleSave}
+                disabled={isSaving || isLoading || !hasChanges}
+                className="px-4 py-2 text-sm font-semibold bg-primary text-white hover:opacity-90 transition disabled:opacity-50 rounded-lg flex items-center gap-2 active:scale-[0.98]"
+              >
+                {saveLabel}
+              </button>
+            </>
+          )
         }
       >
         <div className="space-y-4">
@@ -448,7 +460,7 @@ export default function UnavailabilityModal({
                 lockedBlocks={lockedBlocks}
                 contextBlocks={contextBlocks}
                 variant="unavailable"
-                disabled={isSaving}
+                disabled={readOnly || isSaving}
               />
             )}
           </div>
