@@ -15,7 +15,7 @@ import Modal from '../../../components/ui/Modal';
 import { extractApiError } from '../../../lib/api-error';
 import WeeklyAvailabilityGrid, { type GridBlock } from './WeeklyAvailabilityGrid';
 
-interface Props { open: boolean; onClose: () => void; faculty: FacultyRecord | null; }
+interface Props { open: boolean; onClose: () => void; faculty: FacultyRecord | null; readOnly?: boolean; }
 
 const DAY_LABEL: Record<DayOfWeek, string> = {
   MON: 'Monday', TUE: 'Tuesday', WED: 'Wednesday', THU: 'Thursday',
@@ -35,7 +35,7 @@ const sameBlock = (a: GridBlock, b: GridBlock) =>
   a.day === b.day && a.startMin === b.startMin && a.endMin === b.endMin;
 const gridHas = (list: GridBlock[], b: GridBlock) => list.some((x) => sameBlock(x, b));
 
-export default function PreferencesModal({ open, onClose, faculty }: Props) {
+export default function PreferencesModal({ open, onClose, faculty, readOnly = false }: Props) {
   const qc = useQueryClient();
   const feedback = useFeedback();
   const [draftBlocks, setDraftBlocks] = useState<GridBlock[]>([]);
@@ -199,35 +199,45 @@ export default function PreferencesModal({ open, onClose, faculty }: Props) {
         open={open && !!faculty}
         onClose={handleRequestClose}
         title="Personal Time Preferences"
-        description={faculty ? `${faculty.lastName}, ${faculty.firstName}` : undefined}
+        description={faculty ? `${faculty.lastName}, ${faculty.firstName}${readOnly ? ' (view only)' : ''}` : undefined}
         size="lg"
         footer={
-          <>
-            {hasChanges && (
-              <span className="mr-auto text-xs text-slate-500 self-center">
-                <span className="text-emerald-700 font-semibold">+{diff.added}</span>
-                {' / '}
-                <span className="text-rose-700 font-semibold">−{diff.removed}</span>
-                {' pending'}
-              </span>
-            )}
+          readOnly ? (
             <button
               type="button"
-              onClick={handleRequestClose}
-              disabled={isSaving}
-              className="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 transition disabled:opacity-50 rounded-lg active:scale-[0.98]"
+              onClick={onClose}
+              className="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 transition rounded-lg active:scale-[0.98]"
             >
               Close
             </button>
-            <button
-              type="button"
-              onClick={handleSave}
-              disabled={isSaving || isLoading || !hasChanges}
-              className="px-4 py-2 text-sm font-semibold bg-primary text-white hover:opacity-90 transition disabled:opacity-50 rounded-lg flex items-center gap-2 active:scale-[0.98]"
-            >
-              {saveLabel}
-            </button>
-          </>
+          ) : (
+            <>
+              {hasChanges && (
+                <span className="mr-auto text-xs text-slate-500 self-center">
+                  <span className="text-emerald-700 font-semibold">+{diff.added}</span>
+                  {' / '}
+                  <span className="text-rose-700 font-semibold">−{diff.removed}</span>
+                  {' pending'}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={handleRequestClose}
+                disabled={isSaving}
+                className="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 transition disabled:opacity-50 rounded-lg active:scale-[0.98]"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={handleSave}
+                disabled={isSaving || isLoading || !hasChanges}
+                className="px-4 py-2 text-sm font-semibold bg-primary text-white hover:opacity-90 transition disabled:opacity-50 rounded-lg flex items-center gap-2 active:scale-[0.98]"
+              >
+                {saveLabel}
+              </button>
+            </>
+          )
         }
       >
         <div className="space-y-4">
@@ -265,6 +275,7 @@ export default function PreferencesModal({ open, onClose, faculty }: Props) {
               savedBlocks={savedBlocks}
               contextBlocks={contextBlocks}
               variant="preferred"
+              disabled={readOnly}
             />
           )}
         </div>
