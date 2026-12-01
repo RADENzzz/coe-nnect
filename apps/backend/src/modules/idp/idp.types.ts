@@ -21,6 +21,7 @@ export interface IdpFacultyRecord extends IdpFacultyKeyFields {
   contact?: string | null;
   department_code: string;
   is_active: boolean;
+  qualifications?: IdpFacultyQualification[] | null;
   updated_at?: string | null;
 }
 
@@ -29,6 +30,7 @@ export interface IdpFacultyQualification {
   faculty_wmsu_id?: string | null;
   faculty_employee_id?: string | null;
   subject_code: string;
+  subject_name?: string | null;
 }
 
 /** Contract 4.3 — Faculty Unavailability. */

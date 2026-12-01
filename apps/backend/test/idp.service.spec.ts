@@ -25,6 +25,20 @@ function baseFaculty(overrides: Record<string, any> = {}) {
   };
 }
 
+function rosterRecord(overrides: Record<string, any> = {}) {
+  return {
+    wmsu_id: '2019-00123',
+    employee_id: null,
+    first_name: 'Juan',
+    last_name: 'Dela Cruz',
+    email: 'juan@wmsu.edu.ph',
+    contact: null,
+    department_code: 'CPE',
+    is_active: true,
+    ...overrides,
+  };
+}
+
 describe('IdpSyncService — Milestone 1', () => {
   let service: IdpSyncService;
   let facultyRepo: ReturnType<typeof createFakeRepository>;
@@ -110,6 +124,7 @@ describe('IdpSyncService — Milestone 1', () => {
 
     expect(summary.created).toBe(1);
     expect(summary.qualificationsAdded).toBe(1);
+    expect(client.listQualifications).toHaveBeenCalledTimes(1);
     expect(summary.errors).toEqual([]);
 
     expect(facultyRepo.rows).toHaveLength(1);
@@ -384,6 +399,97 @@ describe('IdpSyncService — Milestone 1', () => {
       response: { error: { code: 'validation_error' } },
       status: 422,
     });
+  });
+
+  it('applies embedded qualifications without calling the separate endpoint', async () => {
+    client.listFaculty.mockResolvedValue([
+      rosterRecord({
+        qualifications: [
+          { subject_code: 'CPE 111', subject_name: 'Programming I' },
+          { subject_code: 'TEST', subject_name: 'tsetsts' },
+        ],
+      }),
+    ]);
+
+    const summary = await service.syncFaculty({ includeQualifications: true });
+
+    expect(client.listQualifications).not.toHaveBeenCalled();
+    expect(summary.qualificationsAdded).toBe(1);
+    expect(summary.errors).toEqual([
+      expect.objectContaining({
+        code: 'unknown_subject',
+        subject_code: 'TEST',
+        wmsu_id: '2019-00123',
+      }),
+    ]);
+    expect(qualRepo.rows).toHaveLength(1);
+    expect(qualRepo.rows[0]).toMatchObject({
+      facultyId: '1',
+      subjectId: '10',
+      sourceSystem: 'IDP',
+    });
+  });
+
+  it('treats an empty embedded qualification array as no qualifications', async () => {
+    client.listFaculty.mockResolvedValue([
+      rosterRecord({ qualifications: [] }),
+    ]);
+
+    const summary = await service.syncFaculty({ includeQualifications: true });
+
+    expect(client.listQualifications).not.toHaveBeenCalled();
+    expect(summary.qualificationsAdded).toBe(0);
+    expect(qualRepo.rows).toHaveLength(0);
+  });
+
+  it('falls back to the separate endpoint when qualifications is not an array', async () => {
+    client.listFaculty.mockResolvedValue([
+      rosterRecord({ qualifications: 'unexpected' }),
+    ]);
+    client.listQualifications.mockResolvedValue([
+      { faculty_wmsu_id: '2019-00123', subject_code: 'CPE 111' },
+    ]);
+
+    const summary = await service.syncFaculty({ includeQualifications: true });
+
+    expect(client.listQualifications).toHaveBeenCalledTimes(1);
+    expect(summary.qualificationsAdded).toBe(1);
+    expect(qualRepo.rows).toHaveLength(1);
+  });
+
+  it('does not take ownership of an existing qualification pair', async () => {
+    facultyRepo.rows.push(baseFaculty());
+    qualRepo.rows.push({
+      qualId: '99',
+      facultyId: '1',
+      subjectId: '10',
+      sourceSystem: null,
+    });
+    client.listFaculty.mockResolvedValue([
+      rosterRecord({
+        qualifications: [{ subject_code: 'CPE 111' }],
+      }),
+    ]);
+
+    const summary = await service.syncFaculty({ includeQualifications: true });
+
+    expect(summary.qualificationsAdded).toBe(0);
+    expect(qualRepo.rows).toHaveLength(1);
+    expect(qualRepo.rows[0].sourceSystem).toBeNull();
+  });
+
+  it('does not apply embedded qualifications when includeQualifications is false', async () => {
+    client.listFaculty.mockResolvedValue([
+      rosterRecord({
+        qualifications: [{ subject_code: 'CPE 111' }],
+      }),
+    ]);
+
+    const summary = await service.syncFaculty({ includeQualifications: false });
+
+    expect(client.listQualifications).not.toHaveBeenCalled();
+    expect(summary.qualificationsAdded).toBe(0);
+    expect(qualRepo.rows).toHaveLength(0);
   });
 
   it('reports Pattern C readiness separately from Pattern A', async () => {
