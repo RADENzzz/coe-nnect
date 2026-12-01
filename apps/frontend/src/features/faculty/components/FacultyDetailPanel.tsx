@@ -395,6 +395,7 @@ function RecordsTab({
   onOpenPreferences: () => void;
   onOpenUnavailability: () => void;
 }) {
+  const readOnly = !canManage || isForeign;
   const TOTAL = 3;
   const complete = configuredCount === TOTAL;
 
@@ -466,7 +467,8 @@ function RecordsTab({
         count={status?.qualificationCount ?? 0}
         present={!!status?.hasQualifications}
         tone="emerald"
-        onClick={!canManage || isForeign ? undefined : onOpenQualifications}
+        onClick={onOpenQualifications}
+        actionLabel={readOnly ? 'View' : 'Manage'}
       />
       <RecordCard
         label="Preferences"
@@ -475,7 +477,8 @@ function RecordsTab({
         count={status?.preferenceCount ?? 0}
         present={!!status?.hasPreferences}
         tone="blue"
-        onClick={!canManage || isForeign ? undefined : onOpenPreferences}
+        onClick={onOpenPreferences}
+        actionLabel={readOnly ? 'View' : 'Manage'}
       />
       <RecordCard
         label="Unavailability"
@@ -484,15 +487,16 @@ function RecordsTab({
         count={status?.unavailabilityCount ?? 0}
         present={!!status?.hasUnavailability}
         tone="rose"
-        onClick={!canManage || isForeign ? undefined : onOpenUnavailability}
+        onClick={onOpenUnavailability}
+        actionLabel={readOnly ? 'View' : 'Manage'}
       />
 
-      {(!canManage || isForeign) && (
+      {readOnly && (
         <p className="text-[11px] text-on-surface-variant italic flex items-center gap-1.5 pt-1">
-          <Icon name="lock" size={12} />
+          <Icon name="visibility" size={12} />
           {!canManage
-            ? 'Read-only — faculty management is disabled in System Settings.'
-            : 'Read-only — records belong to another department.'}
+            ? 'View only — faculty management is disabled in System Settings.'
+            : 'View only — records belong to another department.'}
         </p>
       )}
     </div>
@@ -586,6 +590,7 @@ function RecordCard({
   present,
   tone,
   onClick,
+  actionLabel = 'Manage',
 }: {
   label: string;
   description: string;
@@ -594,6 +599,7 @@ function RecordCard({
   present: boolean;
   tone: 'emerald' | 'blue' | 'rose';
   onClick?: () => void;
+  actionLabel?: string;
 }) {
   const accent = {
     emerald: present
@@ -650,7 +656,7 @@ function RecordCard({
 
         {onClick && (
           <div className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-primary/80 group-hover:text-primary">
-            Manage{' '}
+            {actionLabel}{' '}
             <Icon
               name="chevron_right"
               size={12}

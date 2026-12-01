@@ -47,12 +47,15 @@ test('row actions become read-only when management is off', () => {
   assert.match(actions, /if \(!canManage \|\| isForeign\(f\)\)/);
 });
 
-test('detail panel child-record callbacks are gated', () => {
+test('record viewers stay available when management is off', () => {
   const childOpeners = slice(page, 'const openQuals =', '// Columns');
   assert.equal(
     childOpeners.match(/if \(!canManage\) return/g)?.length ?? 0,
-    3,
+    0,
   );
+  assert.match(page, /<QualificationsModal[\s\S]*?readOnly=\{!canManage \|\| \(\!\!qualFaculty && isForeign\(qualFaculty\)\)\}/);
+  assert.match(page, /<PreferencesModal[\s\S]*?readOnly=\{!canManage \|\| \(\!\!prefsFaculty && isForeign\(prefsFaculty\)\)\}/);
+  assert.match(page, /<UnavailabilityModal[\s\S]*?readOnly=\{!canManage \|\| \(\!\!unavailFaculty && isForeign\(unavailFaculty\)\)\}/);
   const deleteProp = slice(page, 'onDelete={', 'togglePending=');
   assert.match(deleteProp, /canManage/);
 });

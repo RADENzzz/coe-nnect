@@ -486,19 +486,16 @@ export default function FacultyPage() {
     `${f.firstName[0] ?? ''}${f.lastName[0] ?? ''}`.toUpperCase();
 
   const openQuals = (f: FacultyRecord) => {
-    if (!canManage) return;
     setQualFaculty(f);
     setQualOpen(true);
   };
 
   const openPrefs = (f: FacultyRecord) => {
-    if (!canManage) return;
     setPrefsFaculty(f);
     setPrefsOpen(true);
   };
 
   const openUnavail = (f: FacultyRecord) => {
-    if (!canManage) return;
     setUnavailFaculty(f);
     setUnavailOpen(true);
   };
@@ -903,7 +900,8 @@ export default function FacultyPage() {
           <Icon name="info" size={16} className="mt-0.5 shrink-0" />
           <span>
             Faculty management is disabled in System Settings for your role.
-            Faculty records are read-only.
+            You can still view qualifications, preferences, and unavailability,
+            but editing is disabled.
           </span>
         </div>
       )}
@@ -1046,6 +1044,7 @@ export default function FacultyPage() {
           setQualFaculty(null);
         }}
         faculty={qualFaculty}
+        readOnly={!canManage || (!!qualFaculty && isForeign(qualFaculty))}
       />
 
       <PreferencesModal
@@ -1055,6 +1054,7 @@ export default function FacultyPage() {
           setPrefsFaculty(null);
         }}
         faculty={prefsFaculty}
+        readOnly={!canManage || (!!prefsFaculty && isForeign(prefsFaculty))}
       />
 
       <UnavailabilityModal
@@ -1064,6 +1064,7 @@ export default function FacultyPage() {
           setUnavailFaculty(null);
         }}
         faculty={unavailFaculty}
+        readOnly={!canManage || (!!unavailFaculty && isForeign(unavailFaculty))}
       />
 
       {/* ── Create / Edit modal — step-by-step wizard in create mode ── */}

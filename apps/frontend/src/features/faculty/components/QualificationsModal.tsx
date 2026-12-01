@@ -36,6 +36,7 @@ interface Props {
   open: boolean;
   onClose: () => void;
   faculty: FacultyRecord | null;
+  readOnly?: boolean;
 }
 
 const EMPTY_FILTERS: QualificationFilters = {
@@ -56,7 +57,7 @@ function formatMapping(
   return parts.join(' · ') || 'Not mapped';
 }
 
-export default function QualificationsModal({ open, onClose, faculty }: Props) {
+export default function QualificationsModal({ open, onClose, faculty, readOnly = false }: Props) {
   const qc = useQueryClient();
   const feedback = useFeedback();
   const [filters, setFilters] = useState<QualificationFilters>(EMPTY_FILTERS);
@@ -405,14 +406,17 @@ export default function QualificationsModal({ open, onClose, faculty }: Props) {
     },
   ];
 
-  const getActions = (q: FacultyQualification): RowAction[] => [
-    {
-      label: 'Remove',
-      icon: 'delete',
-      danger: true,
-      onClick: () => setRemoveTarget(q),
-    },
-  ];
+  const getActions = (q: FacultyQualification): RowAction[] =>
+    readOnly
+      ? []
+      : [
+          {
+            label: 'Remove',
+            icon: 'delete',
+            danger: true,
+            onClick: () => setRemoveTarget(q),
+          },
+        ];
 
   return (
     <>
@@ -421,7 +425,7 @@ export default function QualificationsModal({ open, onClose, faculty }: Props) {
         onClose={onClose}
         title="Subject Qualifications"
         description={
-          faculty ? `${faculty.lastName}, ${faculty.firstName}` : undefined
+          faculty ? `${faculty.lastName}, ${faculty.firstName}${readOnly ? ' (view only)' : ''}` : undefined
         }
         size="xl"
         footer={
@@ -458,9 +462,9 @@ export default function QualificationsModal({ open, onClose, faculty }: Props) {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className={readOnly ? 'grid grid-cols-1 gap-4' : 'grid grid-cols-1 md:grid-cols-2 gap-4'}>
             {/* Left pane — catalog-first picker */}
-            <section className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 space-y-3">
+            {!readOnly && <section className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <h3 className="text-xs font-semibold text-slate-600 uppercase tracking-wider">
@@ -644,7 +648,7 @@ export default function QualificationsModal({ open, onClose, faculty }: Props) {
                   Add all matching ({matchingSubjectIds.length})
                 </button>
               </div>
-            </section>
+            </section>}
 
             {/* Right pane — current qualifications */}
             <section className="rounded-xl border border-slate-200 bg-white p-3 space-y-3">
@@ -657,7 +661,7 @@ export default function QualificationsModal({ open, onClose, faculty }: Props) {
                     {quals.length}
                   </span>
                 </div>
-                {quals.length > 0 && (
+                {!readOnly && quals.length > 0 && (
                   <button
                     type="button"
                     onClick={toggleSelectAll}
@@ -668,7 +672,7 @@ export default function QualificationsModal({ open, onClose, faculty }: Props) {
                 )}
               </div>
 
-              {selectedCount > 0 && (
+              {!readOnly && selectedCount > 0 && (
                 <div className="flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2">
                   <p className="text-xs font-semibold text-red-800">
                     {selectedCount} selected
@@ -701,13 +705,13 @@ export default function QualificationsModal({ open, onClose, faculty }: Props) {
                 rowSubtitle={(q) => q.subject?.title ?? ''}
                 isLoading={isLoading}
                 hasSourceRows={quals.length > 0}
-                emptyMessage="No qualifications yet. Add subjects from the left pane to restrict this faculty to specific subjects."
+                emptyMessage={readOnly ? 'No qualifications on file.' : 'No qualifications yet. Add subjects from the left pane to restrict this faculty to specific subjects.'}
                 noMatchMessage="No qualifications match your filters."
-                getActions={getActions}
-                selectable
-                selectedKeys={selectedKeys}
-                onSelectionChange={setSelectedKeys}
-                onRowClick={(q) => toggleRow(String(q.qualId))}
+                getActions={readOnly ? undefined : getActions}
+                selectable={!readOnly}
+                selectedKeys={readOnly ? undefined : selectedKeys}
+                onSelectionChange={readOnly ? undefined : setSelectedKeys}
+                onRowClick={readOnly ? undefined : (q) => toggleRow(String(q.qualId))}
               />
             </section>
           </div>
