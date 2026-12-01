@@ -244,7 +244,21 @@ Each record follows the same matching, ownership, and sync-state rules as the Pa
 3. Keep polling while `items` is non-empty.
 4. Schedule items are frozen at publish time and never change.
 
-### 4.3 Fetch department class references
+### 4.3 Fetch subject catalog and department class references
+
+`GET /api/idp/v1/subjects` returns the full subject catalog, including inactive subjects, ordered by subject code. It requires the Pattern C device bearer key and returns only `subject_code`, `subject_name`, and `is_active` for each subject:
+
+```json
+{
+  "data": [
+    {
+      "subject_code": "CPE 101",
+      "subject_name": "Programming I",
+      "is_active": true
+    }
+  ]
+}
+```
 
 `GET /api/idp/v1/schedules/classes?deptCode=CPE` returns finalized or published, unflagged class rows for the selected department. The response includes `subject_code`, `section_code`, `course_title`, and `class_code` (the CoE-NNECT schedule row ID). Department codes are case-insensitive.
 

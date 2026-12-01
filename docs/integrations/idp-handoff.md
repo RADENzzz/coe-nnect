@@ -198,7 +198,9 @@ A row with a pending local edit returns `409 local_edit_pending` in that record'
 3. Keep polling while `items` is non-empty.
 4. Schedule items are frozen at publish time and never change.
 
-### 4.3 Fetch department class references
+### 4.3 Fetch subject catalog and department class references
+
+`GET /api/idp/v1/subjects` returns the full subject catalog, including inactive subjects, ordered by subject code. It requires the Pattern C device bearer key and returns `subject_code`, `subject_name`, and `is_active` for each subject. Use this list to populate qualification subject-code choices.
 
 `GET /api/idp/v1/schedules/classes?deptCode=CPE` returns finalized or published, unflagged class rows for the selected department. Department codes are case-insensitive.
 
