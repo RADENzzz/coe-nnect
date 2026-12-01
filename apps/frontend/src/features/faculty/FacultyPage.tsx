@@ -687,33 +687,31 @@ export default function FacultyPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <button
+            onClick={() => {
+              setError(null);
+              setSuccess(null);
+              idpSyncMutation.mutate();
+            }}
+            disabled={!canManage || idpSyncMutation.isPending}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-lg border border-surface-variant bg-surface-container-lowest text-on-surface text-sm font-semibold hover:bg-surface-container-low transition shadow-sm disabled:opacity-60 disabled:cursor-not-allowed"
+            title="Pull the latest faculty roster, qualifications, and unavailability from IDP"
+          >
+            <Icon
+              name="sync"
+              size={18}
+              spin={idpSyncMutation.isPending}
+            />
+            {idpSyncMutation.isPending ? 'Refreshing…' : 'Refresh from IDP'}
+          </button>
           {canManage && (
-            <>
-              <button
-                onClick={() => {
-                  setError(null);
-                  setSuccess(null);
-                  idpSyncMutation.mutate();
-                }}
-                disabled={idpSyncMutation.isPending}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-lg border border-surface-variant bg-surface-container-lowest text-on-surface text-sm font-semibold hover:bg-surface-container-low transition shadow-sm disabled:opacity-60 disabled:cursor-not-allowed"
-                title="Pull the latest faculty roster, qualifications, and unavailability from IDP"
-              >
-                <Icon
-                  name="sync"
-                  size={18}
-                  spin={idpSyncMutation.isPending}
-                />
-                {idpSyncMutation.isPending ? 'Refreshing…' : 'Refresh from IDP'}
-              </button>
-              <button
-                onClick={openCreate}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary text-on-primary text-sm font-semibold hover:opacity-90 transition shadow-sm"
-              >
-                <Icon name="add" size={18} />
-                New Faculty
-              </button>
-            </>
+            <button
+              onClick={openCreate}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary text-on-primary text-sm font-semibold hover:opacity-90 transition shadow-sm"
+            >
+              <Icon name="add" size={18} />
+              New Faculty
+            </button>
           )}
         </div>
       </div>

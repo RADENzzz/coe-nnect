@@ -27,7 +27,7 @@ test('every switch-gated role receives the disabled banner', () => {
   assert.match(banner, /disabled in System Settings for your role/);
 });
 
-test('create and IDP refresh entry points refuse access when management is off', () => {
+test('IDP refresh stays visible but disabled when management is off; create is hidden', () => {
   const openCreate = slice(page, 'const openCreate =', 'const closeForm');
   assert.match(openCreate, /if \(!canManage\) return/);
   const openEdit = slice(page, 'const openEdit =', 'const closeForm');
@@ -37,8 +37,9 @@ test('create and IDP refresh entry points refuse access when management is off',
     '{/* ── Header ── */}',
     '{/* ── Banners ── */}',
   );
-  assert.match(header, /canManage &&/);
   assert.match(header, /Refresh from IDP/);
+  assert.match(header, /disabled=\{!canManage \|\| idpSyncMutation\.isPending\}/);
+  assert.match(header, /canManage &&/);
   assert.match(header, /New Faculty/);
 });
 
