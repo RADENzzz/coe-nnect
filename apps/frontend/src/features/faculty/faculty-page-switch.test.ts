@@ -53,9 +53,9 @@ test('record viewers stay available when management is off', () => {
     childOpeners.match(/if \(!canManage\) return/g)?.length ?? 0,
     0,
   );
-  assert.match(page, /<QualificationsModal[\s\S]*?readOnly=\{!canManage \|\| \(\!\!qualFaculty && isForeign\(qualFaculty\)\)\}/);
-  assert.match(page, /<PreferencesModal[\s\S]*?readOnly=\{!canManage \|\| \(\!\!prefsFaculty && isForeign\(prefsFaculty\)\)\}/);
-  assert.match(page, /<UnavailabilityModal[\s\S]*?readOnly=\{!canManage \|\| \(\!\!unavailFaculty && isForeign\(unavailFaculty\)\)\}/);
+  assert.match(page, /<QualificationsModal[\s\S]*?readOnly=\{!canManage \|\| \(!!qualFaculty && isForeign\(qualFaculty\)\)\}/);
+  assert.match(page, /<PreferencesModal[\s\S]*?readOnly=\{!canManage \|\| \(!!prefsFaculty && isForeign\(prefsFaculty\)\)\}/);
+  assert.match(page, /<UnavailabilityModal[\s\S]*?readOnly=\{!canManage \|\| \(!!unavailFaculty && isForeign\(unavailFaculty\)\)\}/);
   const deleteProp = slice(page, 'onDelete={', 'togglePending=');
   assert.match(deleteProp, /canManage/);
 });
