@@ -693,7 +693,7 @@ export default function FacultyPage() {
               setSuccess(null);
               idpSyncMutation.mutate();
             }}
-            disabled={!canManage || idpSyncMutation.isPending}
+            disabled={idpSyncMutation.isPending}
             className="flex items-center gap-2 px-4 py-2.5 rounded-lg border border-surface-variant bg-surface-container-lowest text-on-surface text-sm font-semibold hover:bg-surface-container-low transition shadow-sm disabled:opacity-60 disabled:cursor-not-allowed"
             title="Pull the latest faculty roster, qualifications, and unavailability from IDP"
           >

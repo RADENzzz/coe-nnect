@@ -36,7 +36,7 @@ import { IdpSchedulePublisherService } from './idp-schedule-publisher.service';
 import { IdpSignatureGuard } from './idp-signature.guard';
 import { IdpSyncService } from './idp-sync.service';
 import { SystemConfigService } from '../system-config/system-config.service';
-import { assertFacultyManagementEnabled } from '../../common/utils/faculty-management-access';
+
 import type {
   IdpChangeRequestPayload,
   IdpFacultyChangeEvent,
@@ -290,8 +290,6 @@ export class IdpSyncController {
     summary: 'Refresh faculty, qualifications, and unavailability from IDP',
   })
   async syncFaculty(@Body() dto: SyncFacultyDto, @Req() req: any) {
-    await assertFacultyManagementEnabled(req.profile, this.config);
-
     const departmentCode = await this.sync.resolveDepartmentScope(
       req.profile,
       dto.departmentCode,
