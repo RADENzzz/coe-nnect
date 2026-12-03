@@ -381,7 +381,9 @@ export class IdpScheduleChangeReviewService {
         ? (lookups.termsById.get(String(schedule.termId)) ?? null)
         : null);
 
-    if (!this.isVisible(row, faculty, details, lookups, profile)) return null;
+    if (!this.isVisible(row, faculty, schedule, details, lookups, profile)) {
+      return null;
+    }
 
     const facultyDept = faculty?.deptId
       ? (lookups.departments.get(String(faculty.deptId)) ?? null)
@@ -730,6 +732,7 @@ export class IdpScheduleChangeReviewService {
   private isVisible(
     row: IdpChangeRequest,
     faculty: Faculty | null,
+    schedule: Schedule | null,
     details: Record<string, unknown>,
     lookups: Lookups,
     profile: ReviewProfile,
@@ -742,6 +745,14 @@ export class IdpScheduleChangeReviewService {
       return true;
     }
 
+    if (
+      faculty?.deptId == null &&
+      schedule?.deptId != null &&
+      String(schedule.deptId) === deptId
+    ) {
+      return true;
+    }
+
     const profileDept = lookups.departments.get(deptId);
     const detailCode =
       this.text(details.department_code) ??
@@ -751,8 +762,8 @@ export class IdpScheduleChangeReviewService {
       return true;
     }
 
-    // A request with no resolved faculty is only visible when its details
-    // explicitly name the DH's department.
+    // Without a resolved faculty department, use the linked schedule's
+    // department or an explicit department code from the request.
     return false;
   }
 
