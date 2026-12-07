@@ -5,7 +5,7 @@ export interface Section {
   sectionCode: string;
   programId: string | null;
   yearLevel: number | null;
-  /** Advisory — used by S-8 as a soft signal. Not authoritative enrollment. */
+  /** Current total population of the section. */
   studentCount: number | null;
   isActive: boolean;
 }
@@ -14,8 +14,8 @@ export interface CreateSectionInput {
   sectionCode: string;
   programId?: string;
   yearLevel?: number;
-  /** Advisory — used by S-8 as a soft signal. Not authoritative enrollment. */
-  studentCount?: number;
+  /** Required when creating a section; optional when updating one. */
+  studentCount: number;
 }
 
 export async function fetchSections(): Promise<Section[]> {

@@ -14,6 +14,7 @@ import { Term } from '../terms/entities/term.entity';
 import { User } from '../users/entities/user.entity';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { SchedulingModule } from '../scheduling/scheduling.module';
+import { RoomsModule } from '../rooms/rooms.module';
 import { SystemConfigModule } from '../system-config/system-config.module';
 import { IdpChangeRequestService } from './idp-change-request.service';
 import { IdpClientService } from './idp-client.service';
@@ -36,7 +37,8 @@ import { IdpProcessedEvent } from './entities/idp-processed-event.entity';
  * Pattern C (primary): the offline-capable IDP desktop app pushes faculty
  * snapshots to `/api/idp/v1/inbox/faculty` and polls
  * `/api/idp/v1/outbox/schedules` for published schedules. It can also query
- * `/api/idp/v1/schedules/classes` for department-scoped class references and
+ * `/api/idp/v1/schedules/classes` for department-scoped class references,
+ * `/api/idp/v1/rooms` for active rooms, and
  * `/api/idp/v1/subjects` for the full subject catalog.
  * Pattern C routes authenticate with `IDP_DEVICE_API_KEY`.
  *
@@ -67,6 +69,7 @@ import { IdpProcessedEvent } from './entities/idp-processed-event.entity';
       IdpChangeRequest,
     ]),
     forwardRef(() => SchedulingModule),
+    RoomsModule,
     SystemConfigModule,
   ],
   controllers: [IdpController, IdpSyncController],

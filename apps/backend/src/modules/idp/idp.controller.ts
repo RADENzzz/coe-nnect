@@ -37,6 +37,7 @@ import { IdpSubjectCatalogService } from './idp-subject-catalog.service';
 import { IdpSignatureGuard } from './idp-signature.guard';
 import { IdpSyncService } from './idp-sync.service';
 import { SystemConfigService } from '../system-config/system-config.service';
+import { RoomsService } from '../rooms/rooms.service';
 
 import type {
   IdpChangeRequestPayload,
@@ -53,6 +54,7 @@ import type {
  *   POST /api/idp/v1/inbox/faculty
  *   GET  /api/idp/v1/outbox/schedules?since=&limit=
  *   GET  /api/idp/v1/schedules/classes?deptCode=
+ *   GET  /api/idp/v1/rooms
  *   GET  /api/idp/v1/subjects
  *
  * The inbox/outbox routes implement Pattern C: the IDP desktop app pushes
@@ -68,6 +70,7 @@ export class IdpController {
     private readonly outbox: IdpOutboxService,
     private readonly changeRequests: IdpChangeRequestService,
     private readonly publisher: IdpSchedulePublisherService,
+    private readonly roomService: RoomsService,
     private readonly subjectCatalog: IdpSubjectCatalogService,
   ) {}
 
@@ -75,6 +78,16 @@ export class IdpController {
   @ApiOperation({ summary: 'IDP integration health and configuration status' })
   async health() {
     return { data: await this.sync.health() };
+  }
+
+  @Get('rooms')
+  @UseGuards(IdpDeviceGuard)
+  @ApiBearerAuth('idp-device-key')
+  @ApiOperation({
+    summary: 'List active rooms for the IDP desktop client',
+  })
+  async listRooms() {
+    return { data: await this.roomService.findAll() };
   }
 
   @Get('subjects')

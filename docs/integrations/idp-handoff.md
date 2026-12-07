@@ -19,6 +19,7 @@
 | ------------------------- | --------- | ------------- | ------------- |
 | Faculty snapshot          | Pattern C | IDP desktop   | CoE-NNECT     |
 | Published schedules       | Pattern C | IDP desktop   | CoE-NNECT     |
+| Active room catalog       | Pattern C | IDP desktop   | CoE-NNECT     |
 | Faculty-request statuses  | Pattern C | IDP desktop   | CoE-NNECT     |
 | Change-request acks       | Pattern C | IDP desktop   | CoE-NNECT     |
 | Faculty-change events     | Signed webhook | IDP       | CoE-NNECT     |
@@ -167,6 +168,8 @@ A row with a pending local edit returns `409 local_edit_pending` in that record'
 
 `deptCode` is optional. For example, `deptCode=CPE` returns only CPE entries within each published term payload. Track a separate `next_since` cursor per department filter.
 
+Each published schedule entry includes `student_count`, the section's current total population. It is the same for every schedule entry in that section; legacy sections without a recorded count return `null`.
+
 ```json
 {
   "data": {
@@ -203,6 +206,26 @@ A row with a pending local edit returns `409 local_edit_pending` in that record'
 `GET /api/idp/v1/subjects` returns the full subject catalog, including inactive subjects, ordered by subject code. It requires the Pattern C device bearer key and returns `subject_code`, `subject_name`, and `is_active` for each subject. Use this list to populate qualification subject-code choices.
 
 `GET /api/idp/v1/schedules/classes?deptCode=CPE` returns finalized or published, unflagged class rows for the selected department. Department codes are case-insensitive.
+
+### Fetch active rooms
+
+`GET /api/idp/v1/rooms` returns all active rooms, ordered by room number. Inactive rooms are omitted. Send the Pattern C device-key bearer token shown above.
+
+```json
+{
+  "data": [
+    {
+      "roomId": "1",
+      "roomNumber": "101",
+      "building": "Main",
+      "roomType": "lecture_room",
+      "capacity": 40,
+      "deptId": null,
+      "isActive": true
+    }
+  ]
+}
+```
 
 ### 4.4 Poll faculty-request statuses
 

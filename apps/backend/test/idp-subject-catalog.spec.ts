@@ -62,6 +62,7 @@ describe('IDP subject catalog', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
       catalog as never,
     );
 

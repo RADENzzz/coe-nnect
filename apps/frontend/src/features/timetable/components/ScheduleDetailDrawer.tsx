@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -9,6 +9,7 @@ import {
   unflagSchedule,
   type EditableScheduleStatus,
 } from '../../../api/schedule.api';
+import { updateSection, type Section } from '../../../api/sections.api';
 import {
   createUnfinalizeRequest,
   fetchPendingUnfinalizeRequest,
@@ -33,6 +34,7 @@ import { extractApiError } from '../../../lib/api-error';
 
 interface Props {
   entry: ScheduleEntry | null;
+  section: Section | null;
   onClose: () => void;
   onEdit?: (entry: ScheduleEntry) => void;
   termId: string;
@@ -66,6 +68,7 @@ const isLocked = (status?: string) =>
 
 export default function ScheduleDetailDrawer({
   entry,
+  section,
   onClose,
   onEdit,
   termId,
@@ -77,6 +80,8 @@ export default function ScheduleDetailDrawer({
   const profile = useAuthStore((s) => s.profile);
   const feedback = useFeedback();
   const [remarks, setRemarks] = useState('');
+  const [sectionCountDraft, setSectionCountDraft] = useState('');
+  const [editingSectionCount, setEditingSectionCount] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [unfinalizeOpen, setUnfinalizeOpen] = useState(false);
@@ -91,6 +96,10 @@ export default function ScheduleDetailDrawer({
 
   useEffect(() => {
     setRemarks(entry?.remarks ?? '');
+    setSectionCountDraft(
+      section?.studentCount != null ? String(section.studentCount) : '',
+    );
+    setEditingSectionCount(false);
     setMoveOpen(false);
     setDeleteOpen(false);
     setUnfinalizeOpen(false);
@@ -101,7 +110,7 @@ export default function ScheduleDetailDrawer({
     setChangeOpen(false);
     setFlagOpen(false);
     setFlagReason('');
-  }, [entry?.id, entry?.remarks]);
+  }, [entry?.id, entry?.remarks, section?.sectionId, section?.studentCount]);
 
   // One shared lock for the drawer; the inner modals add their own lock and
   // release it independently. Keeping this effect off the modal state stops
@@ -252,6 +261,23 @@ export default function ScheduleDetailDrawer({
     },
   });
 
+  const sectionCountMutation = useMutation({
+    mutationFn: (studentCount: number) => {
+      if (!section) throw new Error('Section is no longer available.');
+      return updateSection(section.sectionId, { studentCount });
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['sections'] });
+      setEditingSectionCount(false);
+      feedback.success('Section population updated.');
+    },
+    onError: (err: unknown) => {
+      feedback.failed(
+        extractApiError(err, 'Could not update section population'),
+      );
+    },
+  });
+
   const flagMutation = useMutation({
     mutationFn: (reason: string) => flagSchedule(entry!.id, reason),
     onSuccess: () => {
@@ -342,6 +368,12 @@ export default function ScheduleDetailDrawer({
   if (!entry) return null;
 
   const isForeignEntry = isDH && !ownsEntry;
+  const canEditSectionCount =
+    !!section &&
+    !isForeignEntry &&
+    ['college_dean', 'college_secretary', 'department_head'].includes(
+      profile?.role ?? '',
+    );
 
   const locked = isLocked(entry.status);
   const writable = !readOnly && !isForeignEntry;
@@ -367,6 +399,20 @@ export default function ScheduleDetailDrawer({
   // Prefer external room display when set (matches grid block behavior)
   const isExternalRoom = !!entry.externalRoomName;
   const hasInternalRoom = !!(entry.roomNumber && entry.roomNumber !== '—');
+  const saveSectionCount = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const count = Number(sectionCountDraft);
+    if (
+      sectionCountDraft.trim() === '' ||
+      !Number.isInteger(count) ||
+      count < 0 ||
+      count > 500
+    ) {
+      feedback.failed('Enter a whole number between 0 and 500.');
+      return;
+    }
+    sectionCountMutation.mutate(count);
+  };
 
   // Portal out of the route wrapper: its retained page-roll transform would
   // otherwise anchor `position: fixed` to the scrolled page instead of the
@@ -696,6 +742,82 @@ export default function ScheduleDetailDrawer({
                 label="Section"
                 value={entry.sectionCode || '—'}
               />
+              {section && (
+                <div className="flex items-start gap-3">
+                  <Icon
+                    name="groups"
+                    size={18}
+                    className="text-on-surface-variant mt-0.5 shrink-0"
+                  />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[11px] font-semibold text-on-surface-variant uppercase tracking-wider">
+                      Total students
+                    </p>
+                    {editingSectionCount ? (
+                      <form
+                        className="mt-1 flex items-center gap-2"
+                        onSubmit={saveSectionCount}
+                      >
+                        <label className="sr-only" htmlFor="sectionStudentCount">
+                          Total students in section
+                        </label>
+                        <input
+                          id="sectionStudentCount"
+                          aria-label="Total students in section"
+                          type="number"
+                          min={0}
+                          max={500}
+                          step={1}
+                          required
+                          value={sectionCountDraft}
+                          onChange={(event) =>
+                            setSectionCountDraft(event.target.value)
+                          }
+                          className="w-24 rounded-md border border-surface-variant px-2 py-1 text-sm text-on-surface"
+                        />
+                        <button
+                          type="submit"
+                          disabled={sectionCountMutation.isPending}
+                          className="rounded-md bg-primary px-2.5 py-1 text-xs font-semibold text-on-primary disabled:opacity-50"
+                        >
+                          {sectionCountMutation.isPending ? 'Saving…' : 'Save'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSectionCountDraft(
+                              section.studentCount != null
+                                ? String(section.studentCount)
+                                : '',
+                            );
+                            setEditingSectionCount(false);
+                          }}
+                          disabled={sectionCountMutation.isPending}
+                          className="rounded-md border border-surface-variant px-2.5 py-1 text-xs font-semibold text-on-surface-variant disabled:opacity-50"
+                        >
+                          Cancel
+                        </button>
+                      </form>
+                    ) : (
+                      <div className="mt-0.5 flex items-center gap-2">
+                        <p className="text-sm text-on-surface">
+                          {section.studentCount ?? 'Not entered'}
+                          {section.studentCount != null ? ' students' : ''}
+                        </p>
+                        {canEditSectionCount && (
+                          <button
+                            type="button"
+                            onClick={() => setEditingSectionCount(true)}
+                            className="text-xs font-semibold text-primary hover:underline"
+                          >
+                            Edit
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
               {entry.externalFacultyName ? (
                 <div className="flex items-start gap-3">
                   <Icon

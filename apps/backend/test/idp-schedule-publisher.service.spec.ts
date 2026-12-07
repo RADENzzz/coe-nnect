@@ -44,7 +44,7 @@ function scheduleRow(overrides: Record<string, any> = {}) {
     subject: { subjectCode: 'CPE 111', title: 'Introduction to Computing' },
     faculty: { wmsuId: '2019-00123', employeeId: null },
     room: { roomNumber: '101' },
-    sectionRef: { sectionCode: 'A' },
+    sectionRef: { sectionCode: 'A', studentCount: 36 },
     ...overrides,
   };
 }
@@ -109,6 +109,7 @@ describe('IdpSchedulePublisherService — Pattern C outbox', () => {
         coe_nnect_schedule_id: '1',
         department_code: 'CPE',
         section_code: 'A',
+        student_count: 36,
         subject_code: 'CPE 111',
         faculty_wmsu_id: '2019-00123',
         room_number: '101',
@@ -118,6 +119,14 @@ describe('IdpSchedulePublisherService — Pattern C outbox', () => {
       }),
     ]);
     expect(payload.entries[0]).not.toHaveProperty('day_of_week');
+  });
+
+  it('publishes a null population for legacy sections', async () => {
+    scheduleRepo.rows[0].sectionRef.studentCount = null;
+
+    const payload = await service.buildPayload(termCode);
+
+    expect(payload.entries[0]).toHaveProperty('student_count', null);
   });
 
   it('lists class references for one department code', async () => {
