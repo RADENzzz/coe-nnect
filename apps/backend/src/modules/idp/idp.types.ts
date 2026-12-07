@@ -139,6 +139,7 @@ export interface IdpPublishedScheduleEntry {
   coe_nnect_schedule_id: string;
   department_code: string;
   section_code: string | null;
+  student_count: number | null;
   subject_code: string;
   faculty_wmsu_id: string | null;
   external_faculty_name: string | null;

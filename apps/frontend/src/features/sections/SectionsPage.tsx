@@ -25,7 +25,6 @@ import {
 import ResponsiveTable, { type Column } from '../../components/ui/ResponsiveTable';
 import type { RowAction } from '../../components/ui/RowActionMenu';
 import { ActiveBadge } from '../../components/ui/StatusBadge';
-import RollingValue from '../../components/ui/RollingValue';
 
 type StatusFilter = 'all' | 'active' | 'inactive';
 type SortKey = 'code' | 'program' | 'year' | 'students';
@@ -205,35 +204,20 @@ export default function SectionsPage() {
     return sections;
   }, [sections, isDH, myDeptId, programById]);
 
-  const stats = useMemo(() => {
-    let active = 0;
-    let inactive = 0;
-    let withStudents = 0;
-    let orphaned = 0;
-    const yearCounts: Record<number, number> = {};
+  const yearCounts = useMemo(() => {
+    const counts: Record<number, number> = {};
     for (const s of scopedSections) {
-      if (s.isActive) active++;
-      else inactive++;
-      if (s.studentCount != null && s.studentCount > 0) withStudents++;
-      if (!s.programId) orphaned++;
       if (s.yearLevel != null) {
-        yearCounts[s.yearLevel] = (yearCounts[s.yearLevel] ?? 0) + 1;
+        counts[s.yearLevel] = (counts[s.yearLevel] ?? 0) + 1;
       }
     }
-    return {
-      total: scopedSections.length,
-      active,
-      inactive,
-      withStudents,
-      orphaned,
-      yearCounts,
-    };
+    return counts;
   }, [scopedSections]);
 
   // ── Available years (only those present in data) ──
   const availableYears = useMemo(
-    () => Object.keys(stats.yearCounts).map(Number).sort(),
-    [stats.yearCounts],
+    () => Object.keys(yearCounts).map(Number).sort(),
+    [yearCounts],
   );
 
   // ── Filter + sort ──
@@ -478,12 +462,17 @@ export default function SectionsPage() {
     } else if (!YEAR_LEVELS.includes(Number(form.yearLevel))) {
       problems.push({ field: 'yearLevel', message: 'Year must be between 1 and 5' });
     }
-    if (form.studentCount) {
+    if (!editing && form.studentCount.trim() === '') {
+      problems.push({
+        field: 'studentCount',
+        message: 'Student population is required',
+      });
+    } else if (form.studentCount !== '') {
       const n = Number(form.studentCount);
-      if (isNaN(n) || n < 0 || n > 500) {
+      if (!Number.isInteger(n) || n < 0 || n > 500) {
         problems.push({
           field: 'studentCount',
-          message: 'Student count must be between 0 and 500',
+          message: 'Student population must be an integer between 0 and 500',
         });
       }
     }
@@ -548,13 +537,17 @@ export default function SectionsPage() {
       sectionCode: form.sectionCode.trim(),
       programId: form.programId || undefined,
       yearLevel: form.yearLevel ? Number(form.yearLevel) : undefined,
-      studentCount: form.studentCount ? Number(form.studentCount) : undefined,
+      studentCount:
+        form.studentCount === '' ? undefined : Number(form.studentCount),
     };
 
     if (editing) {
       updateMutation.mutate({ id: editing.sectionId, input: payload });
     } else {
-      createMutation.mutate(payload);
+      createMutation.mutate({
+        ...payload,
+        studentCount: Number(form.studentCount),
+      });
     }
   };
 
@@ -824,48 +817,6 @@ export default function SectionsPage() {
         )}
       </div>
 
-      {/* ── Stats strip ── */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <StatCard
-          label="Total"
-          value={stats.total}
-          icon="groups"
-          tone="neutral"
-          onClick={hasAnyFilter ? clearAll : undefined}
-          loading={isLoading}
-        />
-        <StatCard
-          label="Active"
-          value={stats.active}
-          icon="check_circle"
-          tone="emerald"
-          onClick={() =>
-            setFilter('status', statusFilter === 'active' ? 'all' : 'active')
-          }
-          loading={isLoading}
-        />
-        <StatCard
-          label="With Students"
-          value={stats.withStudents}
-          icon="school"
-          tone="blue"
-          loading={isLoading}
-        />
-        <StatCard
-          label="Inactive"
-          value={stats.inactive}
-          icon="toggle_off"
-          tone={stats.inactive > 0 ? 'rose' : 'neutral'}
-          onClick={() =>
-            setFilter(
-              'status',
-              statusFilter === 'inactive' ? 'all' : 'inactive',
-            )
-          }
-          loading={isLoading}
-        />
-      </div>
-
       {/* ── Year breakdown ── */}
       {availableYears.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
@@ -873,7 +824,7 @@ export default function SectionsPage() {
             By year
           </span>
           {availableYears.map((y) => {
-            const count = stats.yearCounts[y] ?? 0;
+            const count = yearCounts[y] ?? 0;
             const active = yearFilter === String(y);
             return (
               <button
@@ -1037,7 +988,7 @@ export default function SectionsPage() {
                   <option value="">Any</option>
                   {availableYears.map((y) => (
                     <option key={y} value={y}>
-                      Year {y} ({stats.yearCounts[y]})
+                      Year {y} ({yearCounts[y]})
                     </option>
                   ))}
                 </select>
@@ -1242,12 +1193,11 @@ export default function SectionsPage() {
             </div>
           </FormSection>
 
-          {/* Advisory */}
-          <FormSection title="Advisory" icon="group">
+          <FormSection title="Section population" icon="group">
             <FormField
-              label="Students (advisory)"
+              label="Total students"
               error={fieldErrors.studentCount}
-              hint="Rough count only — used by S-8 as a soft signal. Not enforced."
+              hint="Current total population for this section; sent with each schedule entry to IDP."
             >
               <div className="relative">
                 <input
@@ -1256,6 +1206,7 @@ export default function SectionsPage() {
                   name="studentCount"
                   min={0}
                   max={500}
+                  required={!editing}
                   value={form.studentCount}
                   onChange={handleChange}
                   placeholder="e.g. 40"
@@ -1353,54 +1304,6 @@ export default function SectionsPage() {
 // ────────────────────────────────────────────
 // Presentational helpers
 // ────────────────────────────────────────────
-
-function StatCard({
-  label,
-  value,
-  icon,
-  tone,
-  onClick,
-  loading,
-}: {
-  label: string;
-  value: number;
-  icon: string;
-  tone: 'neutral' | 'emerald' | 'blue' | 'rose';
-  onClick?: () => void;
-  loading?: boolean;
-}) {
-  const tones = {
-    neutral: 'bg-surface-container-lowest border-surface-variant',
-    emerald: 'bg-emerald-50 border-emerald-200',
-    blue: 'bg-blue-50 border-blue-200',
-    rose: 'bg-rose-50 border-rose-200',
-  } as const;
-  const iconTones = {
-    neutral: 'text-slate-500',
-    emerald: 'text-emerald-600',
-    blue: 'text-blue-600',
-    rose: 'text-rose-600',
-  } as const;
-  const Comp = onClick ? 'button' : 'div';
-  return (
-    <Comp
-      onClick={onClick}
-      className={`text-left rounded-xl border p-3 transition ${tones[tone]} ${
-        onClick ? 'hover:shadow-md cursor-pointer' : ''
-      }`}
-    >
-      <div className="flex items-center justify-between">
-        <span className="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">
-          {label}
-        </span>
-        <Icon name={icon} size={16} className={iconTones[tone]} />
-      </div>
-      <p className="text-2xl font-bold text-on-surface mt-1 tabular-nums">
-        <RollingValue value={value} loading={loading} />
-      </p>
-    </Comp>
-  );
-}
 
 function FormSection({
   title,

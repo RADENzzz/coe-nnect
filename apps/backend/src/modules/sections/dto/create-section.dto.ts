@@ -22,13 +22,8 @@ export class CreateSectionDto {
   @Max(6)
   yearLevel?: number;
 
-  /**
-   * Advisory only. Used by rule S-8 (Cohort Overflow) as a soft signal —
-   * it does NOT enforce any enrollment decision. Section enrollment in
-   * practice is not homogeneous, so this figure is a rough indicator.
-   */
-  @IsOptional()
+  /** Total current population of the section; not a per-subject enrollment. */
   @IsInt()
   @Min(0)
-  studentCount?: number;
+  studentCount: number;
 }

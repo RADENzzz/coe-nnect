@@ -20,6 +20,7 @@ The IDP deployment is a **desktop application that can work offline**. The integ
 | ------------------------------------------------ | ---------------------------- | ------------------- |
 | Faculty inbox push (Pattern C)                   | IDP desktop → CoE-NNECT      | Implemented         |
 | Schedule outbox poll (Pattern C)                 | CoE-NNECT → IDP desktop      | Implemented         |
+| Active room catalog (Pattern C)                  | CoE-NNECT → IDP desktop      | Implemented         |
 | Faculty-request status outbox                    | CoE-NNECT → IDP desktop      | Implemented         |
 | Change-request ack outbox                        | CoE-NNECT → IDP desktop      | Implemented         |
 | Durable webhook idempotency                      | Local                        | Implemented         |
@@ -49,6 +50,7 @@ flowchart LR
 
     Desktop -->|POST /api/idp/v1/inbox/faculty| API
     Desktop -->|GET /api/idp/v1/outbox/schedules| API
+    Desktop -->|GET /api/idp/v1/rooms| API
     Desktop -->|GET /api/idp/v1/outbox/faculty-requests| API
     Desktop -->|GET /api/idp/v1/outbox/change-request-acks| API
     API -->|idp_outbox / idp_processed_event| DB
@@ -66,6 +68,7 @@ flowchart LR
 | ------------------------- | --------- | ------------- | ------------- |
 | Faculty snapshot          | Pattern C | IDP desktop   | CoE-NNECT     |
 | Published schedules       | Pattern C | IDP desktop   | CoE-NNECT     |
+| Active room catalog       | Pattern C | IDP desktop   | CoE-NNECT     |
 | Faculty-request statuses  | Pattern C | IDP desktop   | CoE-NNECT     |
 | Change-request acks       | Pattern C | IDP desktop   | CoE-NNECT     |
 | Faculty-change events     | Signed webhook | IDP       | CoE-NNECT     |
@@ -213,6 +216,8 @@ Each record follows the same matching, ownership, and sync-state rules as the Pa
 
 `deptCode` is optional. For example, `deptCode=CPE` returns only CPE entries within each published term payload. Track a separate `next_since` cursor per department filter.
 
+Each published schedule entry includes `student_count`, the section's current total population. It is the same for every schedule entry in that section; legacy sections without a recorded count return `null`.
+
 ```json
 {
   "data": {
@@ -247,6 +252,26 @@ Each record follows the same matching, ownership, and sync-state rules as the Pa
 ### 4.3 Fetch department class references
 
 `GET /api/idp/v1/schedules/classes?deptCode=CPE` returns finalized or published, unflagged class rows for the selected department. The response includes `subject_code`, `section_code`, `course_title`, and `class_code` (the CoE-NNECT schedule row ID). Department codes are case-insensitive.
+
+### Fetch active rooms
+
+`GET /api/idp/v1/rooms` returns all active rooms, ordered by room number. Inactive rooms are omitted. Send the Pattern C device-key bearer token shown above.
+
+```json
+{
+  "data": [
+    {
+      "roomId": "1",
+      "roomNumber": "101",
+      "building": "Main",
+      "roomType": "lecture_room",
+      "capacity": 40,
+      "deptId": null,
+      "isActive": true
+    }
+  ]
+}
+```
 
 ### 4.4 Poll faculty-request statuses
 

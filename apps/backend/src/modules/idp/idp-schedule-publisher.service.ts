@@ -167,6 +167,7 @@ export class IdpSchedulePublisherService {
         coe_nnect_schedule_id: String(row.scheduleId),
         department_code: departmentCode,
         section_code: sectionCode,
+        student_count: row.sectionRef?.studentCount ?? null,
         subject_code: subjectCode,
         faculty_wmsu_id: facultyWmsuId,
         external_faculty_name: externalFacultyName,

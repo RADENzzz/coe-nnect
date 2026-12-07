@@ -2572,6 +2572,11 @@ export default function TimetablePage({ readOnly = false }: Props) {
         {activeTerm && (
           <ScheduleDetailDrawer
             entry={selectedEntry}
+            section={
+              sections.find(
+                (section) => section.sectionId === selectedEntry?.sectionId,
+              ) ?? null
+            }
             onClose={() => setSelectedEntryId(null)}
             onEdit={writable ? handleEdit : undefined}
             termId={activeTerm.termId}
