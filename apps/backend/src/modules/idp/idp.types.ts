@@ -33,6 +33,13 @@ export interface IdpFacultyQualification {
   subject_name?: string | null;
 }
 
+/** Subject catalog entry returned to the IDP desktop client. */
+export interface IdpSubjectCatalogEntry {
+  subject_code: string;
+  subject_name: string;
+  is_active: boolean;
+}
+
 /** Contract 4.3 — Faculty Unavailability. */
 export interface IdpFacultyUnavailability {
   faculty_wmsu_id?: string | null;

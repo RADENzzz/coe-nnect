@@ -33,6 +33,7 @@ import { IdpScheduleChangeReviewService } from './idp-schedule-change-review.ser
 import { IdpDeviceGuard } from './idp-device.guard';
 import { IdpOutboxService } from './idp-outbox.service';
 import { IdpSchedulePublisherService } from './idp-schedule-publisher.service';
+import { IdpSubjectCatalogService } from './idp-subject-catalog.service';
 import { IdpSignatureGuard } from './idp-signature.guard';
 import { IdpSyncService } from './idp-sync.service';
 import { SystemConfigService } from '../system-config/system-config.service';
@@ -53,6 +54,8 @@ import type {
  *   POST /api/idp/v1/inbox/faculty
  *   GET  /api/idp/v1/outbox/schedules?since=&limit=
  *   GET  /api/idp/v1/schedules/classes?deptCode=
+ *   GET  /api/idp/v1/rooms
+ *   GET  /api/idp/v1/subjects
  *
  * The inbox/outbox routes implement Pattern C: the IDP desktop app pushes
  * faculty snapshots and polls for published schedules whenever it is online.
@@ -68,6 +71,7 @@ export class IdpController {
     private readonly changeRequests: IdpChangeRequestService,
     private readonly publisher: IdpSchedulePublisherService,
     private readonly roomService: RoomsService,
+    private readonly subjectCatalog: IdpSubjectCatalogService,
   ) {}
 
   @Get('health')
@@ -84,6 +88,16 @@ export class IdpController {
   })
   async listRooms() {
     return { data: await this.roomService.findAll() };
+  }
+
+  @Get('subjects')
+  @UseGuards(IdpDeviceGuard)
+  @ApiBearerAuth('idp-device-key')
+  @ApiOperation({
+    summary: 'List the subject catalog for the IDP desktop client',
+  })
+  async subjects() {
+    return { data: await this.subjectCatalog.listSubjects() };
   }
 
   @Post('webhooks/faculty-changed')

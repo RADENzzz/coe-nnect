@@ -24,6 +24,7 @@ import { IdpFacultyRequestPublisherService } from './idp-faculty-request-publish
 import { IdpOutboxService } from './idp-outbox.service';
 import { IdpScheduleChangeReviewService } from './idp-schedule-change-review.service';
 import { IdpSchedulePublisherService } from './idp-schedule-publisher.service';
+import { IdpSubjectCatalogService } from './idp-subject-catalog.service';
 import { IdpSignatureGuard } from './idp-signature.guard';
 import { IdpSyncService } from './idp-sync.service';
 import { IdpChangeRequest } from './entities/idp-change-request.entity';
@@ -36,8 +37,9 @@ import { IdpProcessedEvent } from './entities/idp-processed-event.entity';
  * Pattern C (primary): the offline-capable IDP desktop app pushes faculty
  * snapshots to `/api/idp/v1/inbox/faculty` and polls
  * `/api/idp/v1/outbox/schedules` for published schedules. It can also query
- * `/api/idp/v1/schedules/classes` for department-scoped class references and
- * `/api/idp/v1/rooms` for active rooms.
+ * `/api/idp/v1/schedules/classes` for department-scoped class references,
+ * `/api/idp/v1/rooms` for active rooms, and
+ * `/api/idp/v1/subjects` for the full subject catalog.
  * Pattern C routes authenticate with `IDP_DEVICE_API_KEY`.
  *
  * Pattern A (fallback): outbound REST pulls to IDP for faculty,
@@ -76,6 +78,7 @@ import { IdpProcessedEvent } from './entities/idp-processed-event.entity';
     IdpSyncService,
     IdpOutboxService,
     IdpSchedulePublisherService,
+    IdpSubjectCatalogService,
     IdpFacultyRequestPublisherService,
     IdpChangeRequestService,
     IdpScheduleChangeReviewService,
