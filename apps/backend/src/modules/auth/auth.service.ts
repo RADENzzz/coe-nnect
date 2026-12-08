@@ -61,16 +61,17 @@ export class AuthService {
   /**
    * True when this account must be verified by Plano, not Supabase.
    *
-   * An account already marked 'plano' stays on this path even when the feature
-   * flag is off: its local password is the server-only bridge, so there is no
-   * user-known local password to fall back to. This fails closed.
+   * Only Department Heads can use Plano. An account already marked 'plano'
+   * stays on this path even when the feature flag is off: its local password
+   * is the server-only bridge, so there is no user-known local password to
+   * fall back to. This fails closed.
    */
   private requiresPlano(
     user: Pick<User, 'authProvider' | 'role'>,
   ): boolean {
     return (
-      user.authProvider === 'plano' ||
-      (user.role === 'department_head' && this.planoAuth.enabled)
+      user.role === 'department_head' &&
+      (user.authProvider === 'plano' || this.planoAuth.enabled)
     );
   }
 
@@ -112,6 +113,10 @@ export class AuthService {
   }
 
   private async loginWithPlano(profile: User, password: string) {
+    if (profile.role !== 'department_head') {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+
     if (!this.planoAuth.isReady) {
       throw new ServiceUnavailableException({
         code: 'PLANO_AUTH_MISCONFIGURED',
@@ -254,15 +259,23 @@ export class AuthService {
     profile: User,
     plano: PlanoDeptHeadProfile,
   ): Promise<void> {
+    const verifiedAt = new Date();
+    const patch: Partial<User> = {
+      authProvider: 'plano',
+      planoAccountId: String(plano.account_id),
+      planoLastVerifiedAt: verifiedAt,
+    };
+
     profile.authProvider = 'plano';
     profile.planoAccountId = String(plano.account_id);
-    profile.planoLastVerifiedAt = new Date();
+    profile.planoLastVerifiedAt = verifiedAt;
     if (!profile.wmsuId && plano.wmsu_id_number) {
       profile.wmsuId = plano.wmsu_id_number;
+      patch.wmsuId = plano.wmsu_id_number;
     }
 
     try {
-      await this.userRepo.save(profile);
+      await this.userRepo.update(profile.userId, patch);
     } catch (err) {
       // The session is already valid; the link is retried on the next login.
       this.logger.warn(

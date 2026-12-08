@@ -333,6 +333,76 @@ describe('AuthService', () => {
       });
     });
 
+    it('persists only permitted columns without restoring concurrently changed fields', async () => {
+      const plano = {
+        enabled: true,
+        isReady: true,
+        provider: 'plano',
+        login: jest.fn().mockResolvedValue({ profile: planoProfile }),
+      };
+      const { service, userRepo } = createService(
+        bridgeSession,
+        [
+          {
+            ...headProfile,
+            employeeId: 'EMP-1',
+            wmsuId: 'F-EXISTING',
+            updatedAt: new Date(1),
+          },
+        ],
+        undefined,
+        undefined,
+        plano,
+      );
+
+      const originalProfile = { ...userRepo.rows[0] };
+      userRepo.findOne.mockImplementationOnce(async () => ({
+        ...originalProfile,
+      }));
+
+      const realUpdate = userRepo.update.getMockImplementation();
+      const concurrentlyChanged = {
+        username: 'renamed-concurrently',
+        email: 'concurrent@wmsu.edu.ph',
+        role: 'college_dean',
+        deptId: '999',
+        facultyId: '999',
+        isActive: false,
+        employeeId: 'EMP-CONCURRENT',
+        wmsuId: 'F-CONCURRENT',
+        updatedAt: new Date(123456),
+      };
+      userRepo.update.mockImplementationOnce(async (id, patch) => {
+        Object.assign(userRepo.rows[0], concurrentlyChanged);
+        if (realUpdate) return realUpdate({ userId: id }, patch);
+        return { affected: 1 };
+      });
+
+      await service.login(originalProfile.email, 'pw', 'cap-token');
+
+      expect(userRepo.save).not.toHaveBeenCalled();
+      expect(userRepo.update).toHaveBeenCalledTimes(1);
+
+      const [id, patch] = userRepo.update.mock.calls[0];
+      expect(id).toBe(originalProfile.userId);
+      expect(Object.keys(patch).sort()).toEqual([
+        'authProvider',
+        'planoAccountId',
+        'planoLastVerifiedAt',
+      ]);
+      expect(patch).toEqual({
+        authProvider: 'plano',
+        planoAccountId: '201',
+        planoLastVerifiedAt: expect.any(Date),
+      });
+      expect(userRepo.rows[0]).toMatchObject(concurrentlyChanged);
+      expect(userRepo.rows[0]).toMatchObject({
+        authProvider: 'plano',
+        planoAccountId: '201',
+        planoLastVerifiedAt: expect.any(Date),
+      });
+    });
+
     it('never forwards a Dean password to Plano', async () => {
       const plano = {
         enabled: true,
@@ -371,6 +441,75 @@ describe('AuthService', () => {
         email: 'dean@wmsu.edu.ph',
         password: 'dean-password',
       });
+    });
+
+    it.each(['college_dean', 'college_secretary', 'administrator', 'viewer'])(
+      'keeps %s accounts with authProvider=plano on Supabase',
+      async (role) => {
+        const plano = {
+          enabled: true,
+          isReady: true,
+          provider: 'plano',
+          login: jest.fn(),
+        };
+        const email = `${role}@wmsu.edu.ph`;
+        const password = `${role}-password`;
+        const { service, signInWithPassword } = createService(
+          {
+            data: {
+              session: { access_token: 'access', refresh_token: 'refresh' },
+              user: { id: `user-${role}` },
+            },
+            error: null,
+          },
+          [
+            {
+              userId: `user-${role}`,
+              username: role,
+              email,
+              role,
+              deptId: null,
+              isActive: true,
+              authProvider: 'plano',
+            },
+          ],
+          undefined,
+          undefined,
+          plano,
+        );
+
+        await service.login(email, password, 'cap-token');
+
+        expect(plano.login).not.toHaveBeenCalled();
+        expect(signInWithPassword).toHaveBeenCalledWith({
+          email,
+          password,
+        });
+      },
+    );
+
+    it('rechecks local role before entering the Plano path', async () => {
+      const plano = {
+        enabled: true,
+        isReady: true,
+        provider: 'plano',
+        login: jest.fn(),
+      };
+      const { service } = createService(
+        bridgeSession,
+        [headProfile],
+        undefined,
+        undefined,
+        plano,
+      );
+
+      await expect(
+        (service as any).loginWithPlano(
+          { ...headProfile, role: 'college_dean', authProvider: 'plano' },
+          'dean-password',
+        ),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+      expect(plano.login).not.toHaveBeenCalled();
     });
 
     it('rejects a bad Plano password without minting a Supabase session', async () => {
