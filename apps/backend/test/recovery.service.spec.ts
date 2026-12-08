@@ -23,6 +23,7 @@ function createService(options?: {
   mailConfigured?: boolean;
   users?: Record<string, any>[];
   recovery?: Record<string, any>[];
+  plano?: Record<string, any>;
 }) {
   const users = options?.users ?? [
     {
@@ -54,12 +55,22 @@ function createService(options?: {
     }),
   };
 
+  const planoAuth = {
+    enabled: false,
+    isReady: false,
+    provider: 'local',
+    login: jest.fn(),
+    bridgePasswordFor: jest.fn(() => 'bridge-password'),
+    ...options?.plano,
+  };
+
   return {
     service: new RecoveryService(
       supabase as any,
       mail as any,
       userRepo as any,
       recoveryRepo as any,
+      planoAuth as any,
     ),
     userRepo,
     recoveryRepo,
@@ -303,5 +314,195 @@ describe('RecoveryService', () => {
       service.resetPassword(token, 'NewPass@123'),
     ).rejects.toThrow(/invalid or has expired/i);
     expect(updateUserById).not.toHaveBeenCalled();
+  });
+
+  it('does not issue a reset link for a Plano-managed head', async () => {
+    const { service, mail } = createService({
+      users: [
+        {
+          userId: 'u1',
+          username: 'head',
+          email: 'head@wmsu.edu.ph',
+          isActive: true,
+          authProvider: 'plano',
+        },
+      ],
+    });
+
+    await expect(
+      service.requestPasswordReset('head@wmsu.edu.ph'),
+    ).resolves.toEqual({ success: true });
+
+    expect(mail.send).not.toHaveBeenCalled();
+  });
+
+  it('blocks a head once Plano is enabled, before the row is marked plano', async () => {
+    const { service, mail } = createService({
+      users: [
+        {
+          userId: 'u1',
+          username: 'head',
+          email: 'head@wmsu.edu.ph',
+          role: 'department_head',
+          isActive: true,
+          authProvider: 'local',
+        },
+      ],
+      plano: { enabled: true, isReady: true, provider: 'plano' },
+    });
+
+    await expect(
+      service.requestPasswordReset('head@wmsu.edu.ph'),
+    ).resolves.toEqual({ success: true });
+
+    expect(mail.send).not.toHaveBeenCalled();
+  });
+
+  it('still allows a local reset for a head while Plano is disabled', async () => {
+    const { service, mail } = createService({
+      users: [
+        {
+          userId: 'u1',
+          username: 'head',
+          email: 'head@wmsu.edu.ph',
+          role: 'department_head',
+          isActive: true,
+          authProvider: 'local',
+        },
+      ],
+    });
+
+    await service.requestPasswordReset('head@wmsu.edu.ph');
+
+    expect(mail.send).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects a reset token for a Plano-managed head', async () => {
+    const token = 'existing-reset-token';
+    const { service, updateUserById } = createService({
+      users: [
+        {
+          userId: 'u1',
+          username: 'head',
+          email: 'head@wmsu.edu.ph',
+          isActive: true,
+          authProvider: 'plano',
+        },
+      ],
+      recovery: [
+        {
+          userId: 'u1',
+          recoveryEmail: null,
+          verificationTokenHash: null,
+          verificationTokenExpiresAt: null,
+          verifiedAt: null,
+          resetTokenHash: hash(token),
+          resetTokenExpiresAt: new Date(Date.now() + 60_000),
+        },
+      ],
+    });
+
+    await expect(
+      service.resetPassword(token, 'NewPass@123'),
+    ).rejects.toThrow(/managed by Plano/i);
+    expect(updateUserById).not.toHaveBeenCalled();
+  });
+
+  it('does not issue a reset link or create a reset token for a Plano-managed head', async () => {
+    const { service, recoveryRepo, mail } = createService({
+      users: [
+        {
+          userId: 'u1',
+          username: 'head',
+          email: 'head@wmsu.edu.ph',
+          role: 'department_head',
+          isActive: true,
+          authProvider: 'plano',
+        },
+      ],
+    });
+
+    await expect(
+      service.requestPasswordReset('head@wmsu.edu.ph'),
+    ).resolves.toEqual({ success: true });
+
+    expect(mail.send).not.toHaveBeenCalled();
+    expect(recoveryRepo.save).not.toHaveBeenCalled();
+    expect(recoveryRepo.update).not.toHaveBeenCalled();
+    expect(recoveryRepo.rows).toHaveLength(0);
+  });
+
+  it('leaves a reset token unconsumed and rejects with 400 and a clear message for a Plano-managed head', async () => {
+    const token = 'existing-reset-token';
+    const resetTokenExpiresAt = new Date(Date.now() + 60_000);
+    const { service, recoveryRepo, updateUserById } = createService({
+      users: [
+        {
+          userId: 'u1',
+          username: 'head',
+          email: 'head@wmsu.edu.ph',
+          role: 'department_head',
+          isActive: true,
+          authProvider: 'local',
+        },
+      ],
+      recovery: [
+        {
+          userId: 'u1',
+          recoveryEmail: null,
+          verificationTokenHash: null,
+          verificationTokenExpiresAt: null,
+          verifiedAt: null,
+          resetTokenHash: hash(token),
+          resetTokenExpiresAt,
+        },
+      ],
+      plano: { enabled: true, isReady: true, provider: 'plano' },
+    });
+
+    let thrown: any;
+    try {
+      await service.resetPassword(token, 'NewPass@123');
+    } catch (err) {
+      thrown = err;
+    }
+
+    expect(thrown).toBeDefined();
+    expect(thrown.getStatus()).toBe(400);
+    expect(thrown.message).toBe(
+      'This account is managed by Plano. Sign in with your Plano credentials instead.',
+    );
+    expect(recoveryRepo.update).not.toHaveBeenCalled();
+    expect(updateUserById).not.toHaveBeenCalled();
+    expect(recoveryRepo.rows[0].resetTokenHash).toBe(hash(token));
+    expect(recoveryRepo.rows[0].resetTokenExpiresAt).toBe(resetTokenExpiresAt);
+  });
+
+  it('completes a local reset for a head while Plano is disabled', async () => {
+    const { service, mail, updateUserById } = createService({
+      users: [
+        {
+          userId: 'u1',
+          username: 'head',
+          email: 'head@wmsu.edu.ph',
+          role: 'department_head',
+          isActive: true,
+          authProvider: 'local',
+        },
+      ],
+    });
+
+    await service.requestPasswordReset('head@wmsu.edu.ph');
+    expect(mail.send).toHaveBeenCalledTimes(1);
+
+    const message = mail.send.mock.calls[0][0] as MailCall;
+    const resetToken = tokenFrom(message);
+
+    await expect(
+      service.resetPassword(resetToken, 'NewPass@123'),
+    ).resolves.toEqual({ success: true });
+    expect(updateUserById).toHaveBeenCalledWith('u1', {
+      password: 'NewPass@123',
+    });
   });
 });
