@@ -28,6 +28,7 @@ function createService(options?: {
       {} as any,
       {} as any,
       {} as any,
+      {} as any,
     ),
     presenceRepo,
   };
