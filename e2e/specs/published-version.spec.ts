@@ -428,7 +428,8 @@ async function deanApprove(browser: Browser): Promise<{
     .getByPlaceholder(/Subject code or title/)
     .fill(state.subjectCode);
   await session.page
-    .getByRole('button', { name: /^Publish requests \(/ })
+    .getByRole('region', { name: 'Needs your decision' })
+    .getByRole('button', { name: /^Publish requests/ })
     .click();
   await expect(
     session.page
