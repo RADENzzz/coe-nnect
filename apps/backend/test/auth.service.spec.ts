@@ -267,6 +267,136 @@ describe('AuthService', () => {
         service.reauthenticate('user-head', undefined, 'correct'),
       ).rejects.toBeInstanceOf(UnauthorizedException);
     });
+
+    const planoHead = {
+      userId: 'user-head',
+      username: 'head',
+      email: 'head@wmsu.edu.ph',
+      role: 'department_head',
+      deptId: '1',
+      isActive: true,
+      authProvider: 'plano',
+    };
+    const planoProfile = {
+      account_id: 201,
+      email: 'head@wmsu.edu.ph',
+      wmsu_id_number: 'F-201',
+      is_department_head: true,
+      account_status: 'active',
+      department_code: 'CPE',
+    };
+
+    it('re-verifies a Plano head against Plano, not Supabase', async () => {
+      const plano = {
+        enabled: true,
+        isReady: true,
+        provider: 'plano',
+        login: jest.fn().mockResolvedValue({ profile: planoProfile }),
+      };
+      const { service, signInWithPassword } = createService(
+        success,
+        [planoHead],
+        undefined,
+        undefined,
+        plano,
+      );
+
+      await expect(
+        service.reauthenticate('user-head', 'head@wmsu.edu.ph', 'plano-pw'),
+      ).resolves.toEqual({ verified: true });
+
+      expect(plano.login).toHaveBeenCalledWith(
+        'head@wmsu.edu.ph',
+        'plano-pw',
+      );
+      expect(signInWithPassword).not.toHaveBeenCalled();
+    });
+
+    it('keeps a wrong Plano password as a 400 so the SPA stays signed in', async () => {
+      const plano = {
+        enabled: true,
+        isReady: true,
+        provider: 'plano',
+        login: jest
+          .fn()
+          .mockRejectedValue(
+            new PlanoAuthError(
+              401,
+              'INVALID_CREDENTIALS',
+              'Invalid email or password.',
+            ),
+          ),
+      };
+      const { service } = createService(
+        success,
+        [planoHead],
+        undefined,
+        undefined,
+        plano,
+      );
+
+      await expect(
+        service.reauthenticate('user-head', 'head@wmsu.edu.ph', 'wrong'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('reports a Plano outage as 503, not a bad password', async () => {
+      const plano = {
+        enabled: true,
+        isReady: true,
+        provider: 'plano',
+        login: jest
+          .fn()
+          .mockRejectedValue(
+            new PlanoAuthError(
+              503,
+              'PLANO_AUTH_UNAVAILABLE',
+              'Plano is down.',
+            ),
+          ),
+      };
+      const { service } = createService(
+        success,
+        [planoHead],
+        undefined,
+        undefined,
+        plano,
+      );
+
+      const error = await service
+        .reauthenticate('user-head', 'head@wmsu.edu.ph', 'pw')
+        .catch((err) => err);
+
+      expect(error).toBeInstanceOf(ServiceUnavailableException);
+      expect(error.getResponse()).toMatchObject({
+        code: 'PLANO_AUTH_UNAVAILABLE',
+      });
+    });
+
+    it('keeps the Supabase path for a local user', async () => {
+      const { service, signInWithPassword, planoAuth } = createService(
+        success,
+        [
+          {
+            userId: 'user-head',
+            username: 'head',
+            email: 'head@wmsu.edu.ph',
+            role: 'department_head',
+            deptId: '1',
+            isActive: true,
+            authProvider: 'local',
+          },
+        ],
+      );
+
+      await service.reauthenticate('user-head', 'head@wmsu.edu.ph', 'local-pw');
+
+      expect(planoAuth.login).not.toHaveBeenCalled();
+      expect(signInWithPassword).toHaveBeenCalledWith({
+        email: 'head@wmsu.edu.ph',
+        password: 'local-pw',
+      });
+    });
   });
 
   describe('Plano Department Head login', () => {

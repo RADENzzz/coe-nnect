@@ -381,6 +381,38 @@ export class AuthService {
   ) {
     if (!email) throw new UnauthorizedException('No email on session');
 
+    const local = await this.userRepo.findOne({ where: { userId } });
+    if (local && this.requiresPlano(local)) {
+      if (!this.planoAuth.isReady) {
+        throw new ServiceUnavailableException({
+          code: 'PLANO_AUTH_MISCONFIGURED',
+          message:
+            'Plano Department Head sign-in is not configured on this server. Contact an administrator.',
+        });
+      }
+
+      try {
+        await this.planoAuth.login(
+          local.email.trim().toLowerCase(),
+          password,
+        );
+      } catch (err) {
+        // Reauth must answer with 400 for a wrong password: the global axios
+        // 401 handler would otherwise sign the user out of a valid session.
+        if (
+          err instanceof PlanoAuthError &&
+          (err.code === 'INVALID_CREDENTIALS' ||
+            err.code === 'VALIDATION_ERROR' ||
+            err.code === 'USER_NOT_FOUND')
+        ) {
+          throw new BadRequestException('Incorrect password');
+        }
+        throw this.planoException(err);
+      }
+
+      return { verified: true };
+    }
+
     const auth = this.supabase.getClient().auth;
     let result: Awaited<ReturnType<typeof auth.signInWithPassword>>;
     try {
