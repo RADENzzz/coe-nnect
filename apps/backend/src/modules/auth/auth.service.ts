@@ -13,6 +13,7 @@ import {
 } from '../../database/supabase.service';
 import { SystemStatusService } from '../system-status/system-status.service';
 import { User } from '../users/entities/user.entity';
+import { PlanoAuthClientService } from '../plano-auth/plano-auth-client.service';
 import { CapService } from './cap.service';
 
 @Injectable()
@@ -24,6 +25,7 @@ export class AuthService {
     private systemStatus: SystemStatusService,
     @InjectRepository(User) private userRepo: Repository<User>,
     private cap: CapService,
+    private planoAuth: PlanoAuthClientService,
   ) {}
 
   async login(email: string, password: string, capToken: string) {
@@ -147,6 +149,11 @@ export class AuthService {
     return this.serializeProfile(profile);
   }
 
+  /** Public capability probe for the login page and admin user form. */
+  getProviderInfo() {
+    return { departmentHead: this.planoAuth.provider };
+  }
+
   /**
    * Shapes the User entity into the response the frontend expects.
    *
@@ -186,6 +193,7 @@ export class AuthService {
       deptActive,
       facultyId: profile.facultyId,
       firstName,
+      authProvider: profile.authProvider ?? 'local',
     };
   }
 }
