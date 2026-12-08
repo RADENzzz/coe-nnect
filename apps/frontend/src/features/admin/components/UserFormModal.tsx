@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from '
 import Modal from '@/components/ui/Modal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Icon from '@/components/ui/Icon';
+import { useAuthProviders } from '@/hooks/use-auth-providers';
 import FormField from './FormField';
 import PasswordStrength from './PasswordStrength';
 import { ASSIGNABLE_ROLES, PASSWORD_REGEX, ROLE_LABELS } from './constants';
@@ -41,7 +42,7 @@ interface Props {
   submitting: boolean;
   onCreate: (input: {
     email: string;
-    password: string;
+    password?: string;
     username: string;
     role: UserRole;
     deptId?: string;
@@ -68,6 +69,9 @@ export default function UserFormModal({
     role: UserRole;
     payload: Record<string, unknown>;
   } | null>(null);
+  const { data: providers } = useAuthProviders();
+  const planoHead =
+    providers?.departmentHead === 'plano' && form.role === 'department_head';
 
   // Reset whenever opened or target changes.
   useEffect(() => {
@@ -152,7 +156,9 @@ export default function UserFormModal({
       if (!form.email.trim()) e.email = 'Email is required.';
       else if (users.some((u) => u.email === form.email)) e.email = 'This email is already in use.';
       if (users.some((u) => u.username === form.username)) e.username = 'This username is already taken.';
-      if (!PASSWORD_REGEX.test(form.password)) e.password = 'Password does not meet the requirements below.';
+      if (!planoHead && !PASSWORD_REGEX.test(form.password)) {
+        e.password = 'Password does not meet the requirements below.';
+      }
     }
 
     if (form.role === 'department_head' && !form.deptId) {
@@ -170,7 +176,7 @@ export default function UserFormModal({
     if (mode === 'create') {
       onCreate({
         email: form.email,
-        password: form.password,
+        password: form.password || undefined,
         username: form.username,
         role: form.role,
         deptId: form.deptId || undefined,
@@ -231,19 +237,30 @@ export default function UserFormModal({
                 />
               </FormField>
 
-              <FormField label="Password" required error={errors.password}>
-                <input
-                  type="password"
-                  name="password"
-                  required
-                  minLength={8}
-                  value={form.password}
-                  onChange={onChange}
-                  placeholder="Must be strong"
-                  className={INPUT_CLS}
-                />
-                <PasswordStrength password={form.password} />
-              </FormField>
+              {!planoHead && (
+                <FormField label="Password" required error={errors.password}>
+                  <input
+                    type="password"
+                    name="password"
+                    required
+                    minLength={8}
+                    value={form.password}
+                    onChange={onChange}
+                    placeholder="Must be strong"
+                    className={INPUT_CLS}
+                  />
+                  <PasswordStrength password={form.password} />
+                </FormField>
+              )}
+              {planoHead && (
+                <div className="md:col-span-2 p-2.5 rounded-lg bg-purple-50 border border-purple-200 text-xs text-purple-900 flex items-start gap-2">
+                  <Icon name="lock" size={14} className="shrink-0 mt-0.5" />
+                  <span>
+                    This Department Head signs in with their Plano (ADP-Server)
+                    password. No CoE-NNECT password is needed.
+                  </span>
+                </div>
+              )}
             </>
           ) : (
             editing && (

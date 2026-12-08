@@ -5,12 +5,14 @@ import { changeOwnPassword } from '../../../api/users.api';
 import Icon from '../../../components/ui/Icon';
 import { useFeedback } from '../../../components/ui/FeedbackToast';
 import { extractApiError } from '../../../lib/api-error';
+import { useAuthStore } from '../../../store/auth.store';
 
 const PASSWORD_REGEX =
   /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
 
 export default function SecuritySection() {
   const feedback = useFeedback();
+  const authProvider = useAuthStore((s) => s.profile?.authProvider);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -68,6 +70,31 @@ export default function SecuritySection() {
     if (!canSubmit) return;
     mutation.mutate({ currentPassword, newPassword });
   };
+
+  if (authProvider === 'plano') {
+    return (
+      <section className="rounded-xl border border-slate-200 bg-white p-6 space-y-3">
+        <div>
+          <h2 className="text-base font-extrabold text-slate-900 uppercase tracking-wide">
+            Security
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Your password is managed by Plano.
+          </p>
+        </div>
+        <div className="p-3 rounded-lg bg-purple-50 border border-purple-200 text-sm text-purple-900 flex items-start gap-2">
+          <Icon name="lock" size={16} className="shrink-0 mt-0.5" />
+          <div>
+            <p className="font-semibold">Plano-managed account</p>
+            <p className="text-xs mt-0.5">
+              Change your password in Plano (ADP-Server). CoE-NNECT does not
+              store a password for your account.
+            </p>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-6 space-y-5">

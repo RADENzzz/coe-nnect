@@ -1,6 +1,12 @@
 import { api } from './client';
 import { resolveApiBaseUrl } from '../lib/api-base';
 
+export type AuthProviderKind = 'local' | 'plano';
+
+export interface AuthProviders {
+  departmentHead: AuthProviderKind;
+}
+
 export interface LoginPayload {
   email: string;
   password: string;
@@ -29,6 +35,7 @@ export interface AuthUser {
   deptActive: boolean | null;
   facultyId: string | null;
   firstName: string;
+  authProvider?: AuthProviderKind;
 }
 
 export interface LoginResponse {
@@ -58,5 +65,10 @@ export async function reauthenticate(password: string): Promise<void> {
 
 export async function fetchMe(): Promise<AuthUser> {
   const { data } = await api.get('/v1/auth/me');
+  return data;
+}
+
+export async function fetchAuthProviders(): Promise<AuthProviders> {
+  const { data } = await api.get('/v1/auth/providers');
   return data;
 }

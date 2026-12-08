@@ -240,9 +240,14 @@ export default function AdminUsersPage() {
       header: 'Role',
       cardVariant: 'badge',
       render: (u) => (
-        <StatusBadge tone={ROLE_TONE[u.role] ?? 'neutral'}>
-          {ROLE_LABELS[u.role] ?? u.role}
-        </StatusBadge>
+        <span className="inline-flex items-center gap-1">
+          <StatusBadge tone={ROLE_TONE[u.role] ?? 'neutral'}>
+            {ROLE_LABELS[u.role] ?? u.role}
+          </StatusBadge>
+          {u.authProvider === 'plano' && (
+            <StatusBadge tone="purple">Plano</StatusBadge>
+          )}
+        </span>
       ),
     },
     {
@@ -391,7 +396,7 @@ export default function AdminUsersPage() {
           faculty={faculty}
           users={users}
           submitting={createMutation.isPending || updateMutation.isPending}
-          onCreate={(input) => createMutation.mutate(input as any)}
+          onCreate={(input) => createMutation.mutate(input)}
           onUpdate={(id, input) => updateMutation.mutate({ id, input })}
         />
       )}

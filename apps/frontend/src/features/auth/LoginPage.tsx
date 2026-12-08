@@ -17,6 +17,8 @@ import { isMaintenancePreviewEnabled } from '../../lib/maintenance-preview';
 import { useAppearanceStore } from '../../store/appearance.store';
 import { useFeedback } from '../../components/ui/FeedbackToast';
 import { extractApiError } from '../../lib/api-error';
+import { loginErrorMessage } from './login-error';
+import { useAuthProviders } from '../../hooks/use-auth-providers';
 
 /* ────────────────────────────────────────────
    DEV TEST ACCOUNTS (loaded from env)
@@ -345,6 +347,7 @@ export default function LoginPage() {
   const location = useLocation();
   const feedback = useFeedback();
   const brandLogo = useAppearanceStore((s) => s.logo);
+  const { data: authProviders } = useAuthProviders();
   const from =
     (location.state as { from?: Location })?.from?.pathname ?? null;
 
@@ -568,12 +571,14 @@ export default function LoginPage() {
           : typeof data?.message === 'string'
             ? data.message
             : '';
-        if (/too many|rate limit/i.test(rawMessage)) {
+        const isPlanoCode =
+          typeof data?.code === 'string' && data.code.startsWith('PLANO_');
+        if (!isPlanoCode && /too many|rate limit/i.test(rawMessage)) {
           feedback.failed(
             'Too many attempts. Please wait a minute before trying again.',
           );
         } else {
-          feedback.failed(extractApiError(err, 'An error occurred during login'));
+          feedback.failed(loginErrorMessage(err));
         }
       }
       setShakeKey((k) => k + 1);
@@ -756,6 +761,12 @@ export default function LoginPage() {
             <p className="text-sm text-slate-500">
               Enter your credentials to continue.
             </p>
+            {authProviders?.departmentHead === 'plano' && (
+              <p className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-primary/5 px-2.5 py-1.5 text-[11px] font-medium text-primary">
+                <Icon name="lock" size={12} />
+                Department Heads sign in with their Plano password.
+              </p>
+            )}
           </div>
 
           <form className="space-y-4" onSubmit={handleLogin} noValidate>
