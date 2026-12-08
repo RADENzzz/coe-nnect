@@ -27,12 +27,23 @@ test('Dean page decides publish requests only through the approval workspace', (
 
   // Tabbed workspace wiring.
   assert.match(source, /type ApprovalTab = 'publish' \| 'unfinalize' \| 'change' \| 'review' \| 'finalized' \| 'all'/);
-  assert.match(source, /Publish requests \(\$\{publishPendingCount\}\)/);
-  assert.match(source, /Unfinalize requests \(\$\{unfinalizePendingCount\}\)/);
-  assert.match(source, /Change requests \(\$\{changePendingCount\}\)/);
+  assert.match(source, /id: 'publish', label: 'Publish requests'/);
+  assert.match(source, /id: 'unfinalize', label: 'Unfinalize requests'/);
+  assert.match(source, /id: 'change', label: 'Change requests'/);
   assert.match(source, /Pending review \(\$\{reviewCount\}\)/);
   assert.match(source, /Finalized & published \(\$\{finalizedCount\}\)/);
   assert.match(source, /All schedules \(\$\{schedules\.length\}\)/);
+  assert.match(source, /Needs your decision/);
+  assert.match(
+    source,
+    /const pendingDecisionCount =\s*publishPendingCount \+\s*unfinalizePendingCount \+\s*changePendingCount/,
+  );
+  assert.match(source, /openPendingQueue\('publish'\)/);
+  assert.match(source, /openPendingQueue\('unfinalize'\)/);
+  assert.match(source, /openPendingQueue\('change'\)/);
+  assert.doesNotMatch(source, /Publish requests \(\$\{publishPendingCount\}\)/);
+  assert.doesNotMatch(source, /Unfinalize requests \(\$\{unfinalizePendingCount\}\)/);
+  assert.doesNotMatch(source, /Change requests \(\$\{changePendingCount\}\)/);
   assert.match(source, /ApprovalDetailDrawer/);
   assert.match(source, /searchParams\.get\('changeRequest'\)/);
   assert.match(source, /next\.delete\('changeRequest'\)/);

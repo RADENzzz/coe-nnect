@@ -71,3 +71,46 @@ test('publication stays behind the approval flow and rejections stay visible', (
     /updateScheduleStatus|createPublishRequest|'published'/,
   );
 });
+
+test('schedule workflow controls lead the drawer and preserve existing access rules', () => {
+  const source = read(
+    'apps/frontend/src/features/timetable/components/ScheduleDetailDrawer.tsx',
+  );
+  const workflowStart = source.indexOf('aria-label="Schedule workflow"');
+  const scrollStart = source.indexOf('overflow-y-auto');
+  const subjectDetailsStart = source.indexOf('{entry.subjectCode}');
+  const statusControlStart = source.indexOf('<select');
+  const workflow = source.slice(workflowStart, scrollStart);
+  const workflowStatusesStart = source.indexOf('const WORKFLOW_STATUSES = [');
+  const workflowStatusesEnd = source.indexOf('] as const;', workflowStatusesStart);
+  const workflowStatuses = source.slice(
+    workflowStatusesStart,
+    workflowStatusesEnd,
+  );
+
+  assert.ok(workflowStart >= 0);
+  assert.ok(scrollStart > workflowStart);
+  assert.ok(subjectDetailsStart > scrollStart);
+  assert.ok(statusControlStart > workflowStart && statusControlStart < scrollStart);
+  assert.match(
+    workflowStatuses,
+    /value: 'draft', label: 'Draft'[\s\S]*value: 'review', label: 'In Review'[\s\S]*value: 'finalized', label: 'Finalized'[\s\S]*value: 'published', label: 'Published'/,
+  );
+  assert.match(workflow, /WORKFLOW_STATUSES\.map/);
+  assert.match(workflow, /\{step\.label\}/);
+  assert.match(workflow, /Current status/);
+  assert.match(source, /STATUS_OPTIONS = \['draft', 'review', 'finalized'\] as const/);
+  assert.doesNotMatch(
+    source,
+    /STATUS_OPTIONS\s*=\s*\[[^\]]*'published'/,
+  );
+  assert.match(source, /Request publish approval/);
+  assert.match(source, /Request unfinalize/);
+  assert.match(source, /requestPending \|\|[\s\S]*publishPending/);
+  assert.match(source, /const writable = !readOnly && !isForeignEntry/);
+  assert.match(source, /disabled=\{statusMutation\.isPending \|\| locked\}/);
+  assert.match(source, /label="Section"/);
+  assert.match(source, /onClick=\{handleDeleteClick\}/);
+  assert.match(source, /onClick=\{\(\) => onEdit\(entry\)\}/);
+  assert.match(source, /feedback\.success\(/);
+});

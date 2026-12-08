@@ -198,7 +198,6 @@ export class IdpScheduleChangeReviewService {
     dto: {
       action: 'accepted' | 'rejected';
       notes?: string | null;
-      acknowledgeConflicts?: boolean;
     },
     profile: ReviewProfile,
   ): Promise<{
@@ -226,11 +225,12 @@ export class IdpScheduleChangeReviewService {
 
     if (
       dto.action === 'accepted' &&
-      before.conflict.state === 'conflict' &&
-      dto.acknowledgeConflicts !== true
+      row.type === 'schedule_override' &&
+      profile?.role === 'department_head' &&
+      before.conflict.state !== 'ok'
     ) {
       throw new BadRequestException(
-        'This request has blocking conflicts. Review them and confirm before approving.',
+        'This request must have a successful conflict check with no warnings or conflicts before approval.',
       );
     }
 
@@ -260,16 +260,27 @@ export class IdpScheduleChangeReviewService {
       profile?.role === 'department_head'
     ) {
       try {
-        const filed = await this.unfinalize.create(
+        const existing = await this.unfinalize.findPendingForSchedule(
           before.schedule.scheduleId,
-          {
-            reason:
-              `IDP schedule change ${idpRequestId} was approved. ` +
-              'Dean approval is needed to unfinalize this published block before the change can be applied.',
-          },
           profile,
         );
-        unfinalize = { filed: true, requestId: String(filed.requestId) };
+        if (existing) {
+          unfinalize = {
+            filed: true,
+            requestId: String(existing.requestId),
+          };
+        } else {
+          const filed = await this.unfinalize.create(
+            before.schedule.scheduleId,
+            {
+              reason:
+                `IDP schedule change ${idpRequestId} was approved. ` +
+                'Dean approval is needed to unfinalize this published block before the change can be applied.',
+            },
+            profile,
+          );
+          unfinalize = { filed: true, requestId: String(filed.requestId) };
+        }
       } catch (err) {
         const message = (err as Error).message;
         this.logger.warn(
@@ -567,7 +578,7 @@ export class IdpScheduleChangeReviewService {
         facultyId: faculty?.facultyId
           ? String(faculty.facultyId)
           : (schedule?.facultyId ?? undefined),
-        roomId: schedule?.roomId ?? undefined,
+        roomId: proposed.roomId ?? schedule?.roomId ?? undefined,
         section: proposed.sectionCode ?? undefined,
         loadType: (proposed.loadType ?? 'lecture') as
           'lecture' | 'laboratory' | 'other',

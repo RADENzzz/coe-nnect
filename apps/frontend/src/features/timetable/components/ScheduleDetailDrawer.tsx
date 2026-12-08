@@ -56,6 +56,13 @@ const STATUS_LABELS: Record<string, string> = {
   published: 'Published',
 };
 
+const WORKFLOW_STATUSES = [
+  { value: 'draft', label: 'Draft' },
+  { value: 'review', label: 'In Review' },
+  { value: 'finalized', label: 'Finalized' },
+  { value: 'published', label: 'Published' },
+] as const;
+
 const STATUS_STYLES: Record<string, string> = {
   draft: 'bg-surface-container-high text-on-surface-variant',
   review: 'bg-amber-100 text-amber-800',
@@ -376,6 +383,10 @@ export default function ScheduleDetailDrawer({
     );
 
   const locked = isLocked(entry.status);
+  const currentStatus = entry.status ?? 'draft';
+  const currentWorkflowIndex = WORKFLOW_STATUSES.findIndex(
+    (step) => step.value === currentStatus,
+  );
   const writable = !readOnly && !isForeignEntry;
   const canFlag = !readOnly;
   const canRequestChange =
@@ -703,6 +714,135 @@ export default function ScheduleDetailDrawer({
             </div>
           )}
 
+          <section
+            aria-label="Schedule workflow"
+            className="border-b border-surface-variant bg-surface px-5 py-3"
+          >
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">
+                Schedule workflow
+              </p>
+              <p className="text-xs text-on-surface-variant">
+                Current status:{' '}
+                <strong className="text-on-surface">
+                  {STATUS_LABELS[currentStatus] ?? currentStatus}
+                </strong>
+              </p>
+            </div>
+            <ol
+              aria-label="Draft to Published workflow"
+              className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1"
+            >
+              {WORKFLOW_STATUSES.map((step, index) => (
+                <li key={step.value} className="flex items-center gap-2">
+                  <span
+                    aria-current={
+                      currentStatus === step.value ? 'step' : undefined
+                    }
+                    className={clsx(
+                      'text-[10px] font-semibold',
+                      index === currentWorkflowIndex
+                        ? 'text-primary'
+                        : index < currentWorkflowIndex
+                          ? 'text-on-surface-variant'
+                          : 'text-on-surface-variant/60',
+                    )}
+                  >
+                    {step.label}
+                  </span>
+                  {index < WORKFLOW_STATUSES.length - 1 && (
+                    <span
+                      aria-hidden="true"
+                      className="text-[10px] text-on-surface-variant/50"
+                    >
+                      →
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ol>
+            {writable && (
+              <div className="mt-3 border-t border-surface-variant pt-3">
+                {entry.status !== 'published' && (
+                  <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
+                    Status
+                  </label>
+                )}
+                <div className="flex items-center gap-2">
+                  {entry.status !== 'published' && (
+                    <select
+                      value={entry.status ?? 'draft'}
+                      onChange={(event) =>
+                        handleStatusChange(
+                          event.target.value as EditableScheduleStatus,
+                        )
+                      }
+                      disabled={statusMutation.isPending || locked}
+                      className="flex-1 rounded-lg border border-surface-variant bg-surface-container-low px-3 py-2 text-sm focus:border-primary focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {STATUS_OPTIONS.map((status) => (
+                        <option key={status} value={status}>
+                          {STATUS_LABELS[status]}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleToggleLock}
+                    disabled={
+                      statusMutation.isPending ||
+                      requestMutation.isPending ||
+                      publishMutation.isPending ||
+                      requestPending ||
+                      publishPending
+                    }
+                    className={clsx(
+                      'flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-2 text-sm font-semibold transition',
+                      locked
+                        ? 'border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100'
+                        : 'border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100',
+                      'disabled:cursor-not-allowed disabled:opacity-50',
+                    )}
+                  >
+                    <Icon name={locked ? 'lock_open' : 'lock'} size={16} />
+                    {statusMutation.isPending ||
+                    requestMutation.isPending ||
+                    publishMutation.isPending
+                      ? '…'
+                      : toggleLabel}
+                  </button>
+                </div>
+                {statusMutation.isPending && (
+                  <p className="mt-1 animate-pulse text-xs text-primary">
+                    Updating status…
+                  </p>
+                )}
+                {entry.status === 'finalized' && isDH && writable && (
+                  <div className="mt-2">
+                    <button
+                      type="button"
+                      onClick={() => cancelFinalizeMutation.mutate()}
+                      disabled={
+                        cancelFinalizeMutation.isPending ||
+                        statusMutation.isPending
+                      }
+                      className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {cancelFinalizeMutation.isPending
+                        ? 'Cancelling…'
+                        : 'Cancel finalization'}
+                    </button>
+                    <p className="mt-1 text-[11px] text-on-surface-variant">
+                      Returns this entry to Draft and closes any pending
+                      publish request.
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+
           <div className="flex-1 overflow-y-auto p-5 space-y-5 overscroll-contain">
             <div>
               <div className="flex items-center gap-2 mb-1 flex-wrap">
@@ -925,85 +1065,6 @@ export default function ScheduleDetailDrawer({
                     className="text-slate-400 shrink-0"
                   />
                 </button>
-              </div>
-            )}
-
-            {writable && (
-              <div className="pt-3 border-t border-surface-variant">
-                {entry.status !== 'published' && (
-                  <label className="block text-xs font-semibold text-on-surface-variant mb-2 uppercase tracking-wider">
-                    Status
-                  </label>
-                )}
-                <div className="flex items-center gap-2">
-                  {entry.status !== 'published' && (
-                    <select
-                      value={entry.status ?? 'draft'}
-                      onChange={(e) =>
-                        handleStatusChange(
-                          e.target.value as EditableScheduleStatus,
-                        )
-                      }
-                      disabled={statusMutation.isPending || locked}
-                      className="flex-1 bg-surface-container-low border border-surface-variant rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-primary disabled:opacity-60 disabled:cursor-not-allowed"
-                    >
-                      {STATUS_OPTIONS.map((s) => (
-                        <option key={s} value={s}>
-                          {STATUS_LABELS[s]}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                  <button
-                    onClick={handleToggleLock}
-                    disabled={
-                      statusMutation.isPending ||
-                      requestMutation.isPending ||
-                      publishMutation.isPending ||
-                      requestPending ||
-                      publishPending
-                    }
-                    className={clsx(
-                      'flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold border transition whitespace-nowrap',
-                      locked
-                        ? 'border-amber-300 text-amber-700 bg-amber-50 hover:bg-amber-100'
-                        : 'border-blue-300 text-blue-700 bg-blue-50 hover:bg-blue-100',
-                      'disabled:opacity-50 disabled:cursor-not-allowed',
-                    )}
-                  >
-                    <Icon name={locked ? 'lock_open' : 'lock'} size={16} />
-                    {statusMutation.isPending ||
-                    requestMutation.isPending ||
-                    publishMutation.isPending
-                      ? '…'
-                      : toggleLabel}
-                  </button>
-                </div>
-                {statusMutation.isPending && (
-                  <p className="text-xs text-primary mt-1 animate-pulse">
-                    Updating status…
-                  </p>
-                )}
-                {entry.status === 'finalized' && isDH && writable && (
-                  <div className="mt-2">
-                    <button
-                      onClick={() => cancelFinalizeMutation.mutate()}
-                      disabled={
-                        cancelFinalizeMutation.isPending ||
-                        statusMutation.isPending
-                      }
-                      className="px-3 py-2 rounded-lg text-sm font-semibold border border-slate-300 text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      {cancelFinalizeMutation.isPending
-                        ? 'Cancelling…'
-                        : 'Cancel finalization'}
-                    </button>
-                    <p className="mt-1 text-[11px] text-on-surface-variant">
-                      Returns this entry to Draft and closes any pending
-                      publish request.
-                    </p>
-                  </div>
-                )}
               </div>
             )}
 

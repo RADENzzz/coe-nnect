@@ -196,7 +196,6 @@ export default function ScheduleChangeApprovalsPage() {
   const [status, setStatus] = useState<StatusFilter>('pending');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [notes, setNotes] = useState('');
-  const [ackConflicts, setAckConflicts] = useState(false);
 
   const { data, isLoading, isFetching, refetch } = useQuery({
     queryKey: ['schedule-change-requests', status],
@@ -219,7 +218,6 @@ export default function ScheduleChangeApprovalsPage() {
   // Reset the composer whenever the selected request changes.
   useEffect(() => {
     setNotes('');
-    setAckConflicts(false);
   }, [selected?.idpRequestId]);
 
   // Deep link: /approvals/schedule-changes?request=<idp id>
@@ -237,8 +235,6 @@ export default function ScheduleChangeApprovalsPage() {
       decideScheduleChangeRequest(selected?.idpRequestId ?? '', {
         action: input.action,
         notes: notes.trim() || undefined,
-        acknowledgeConflicts:
-          input.action === 'accepted' && ackConflicts ? true : undefined,
       }),
     onSuccess: (result, input) => {
       void qc.invalidateQueries({ queryKey: ['schedule-change-requests'] });
@@ -246,7 +242,6 @@ export default function ScheduleChangeApprovalsPage() {
       void qc.invalidateQueries({ queryKey: ['schedules'] });
       void qc.invalidateQueries({ queryKey: ['unfinalize-requests'] });
       setNotes('');
-      setAckConflicts(false);
 
       if (input.action === 'rejected') {
         feedback.success('Request rejected. The decision is queued for IDP.');
@@ -510,8 +505,6 @@ export default function ScheduleChangeApprovalsPage() {
               request={selected}
               notes={notes}
               onNotes={setNotes}
-              ackConflicts={ackConflicts}
-              onAckConflicts={setAckConflicts}
               isDepartmentHead={isDepartmentHead}
               submitting={decision.isPending}
               onDecide={(action) => decision.mutate({ action })}
@@ -527,8 +520,6 @@ function ScheduleChangeDetail({
   request,
   notes,
   onNotes,
-  ackConflicts,
-  onAckConflicts,
   isDepartmentHead,
   submitting,
   onDecide,
@@ -536,16 +527,14 @@ function ScheduleChangeDetail({
   request: ScheduleChangeRequest;
   notes: string;
   onNotes: (value: string) => void;
-  ackConflicts: boolean;
-  onAckConflicts: (value: boolean) => void;
   isDepartmentHead: boolean;
   submitting: boolean;
   onDecide: (action: 'accepted' | 'rejected') => void;
 }) {
   const meta = CONFLICT_META[request.conflict.state];
   const isPending = request.status === 'pending';
-  const hasBlocking = request.conflict.state === 'conflict';
-  const needsAck = hasBlocking && isPending && !ackConflicts;
+  const canApprove =
+    request.type !== 'schedule_override' || request.conflict.state === 'ok';
 
   return (
     <div className="flex h-full flex-col">
@@ -787,26 +776,21 @@ function ScheduleChangeDetail({
               className="w-full resize-y border border-outline-variant bg-surface px-3 py-2 text-xs text-on-surface outline-none transition focus:border-primary focus:ring-1 focus:ring-primary/30"
             />
 
-            {hasBlocking && (
-              <label className="flex cursor-pointer items-start gap-2 border border-rose-200 bg-rose-50/60 px-3 py-2 text-[11px] text-on-surface dark:border-rose-500/30 dark:bg-rose-500/10">
-                <input
-                  type="checkbox"
-                  checked={ackConflicts}
-                  onChange={(event) => onAckConflicts(event.target.checked)}
-                  className="mt-0.5 h-3.5 w-3.5 accent-rose-600"
-                />
-                <span>
-                  I reviewed the blocking conflicts and still want to approve
-                  this change.
-                </span>
-              </label>
-            )}
           </div>
         )}
       </div>
 
       {isPending && (
         <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-outline-variant bg-surface-container-low/40 px-4 py-3">
+          {request.type === 'schedule_override' && !canApprove && (
+            <p
+              id="schedule-change-approval-guidance"
+              role="status"
+              className="mr-auto text-xs text-on-surface-variant"
+            >
+              Resolve warnings, conflicts, or an unknown check before approval.
+            </p>
+          )}
           <button
             type="button"
             disabled={submitting}
@@ -818,7 +802,10 @@ function ScheduleChangeDetail({
           </button>
           <button
             type="button"
-            disabled={submitting || needsAck}
+            disabled={submitting || !canApprove}
+            aria-describedby={
+              !canApprove ? 'schedule-change-approval-guidance' : undefined
+            }
             onClick={() => onDecide('accepted')}
             className="inline-flex items-center gap-2 bg-primary px-3 py-2 text-xs font-bold text-on-primary transition hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-50"
           >

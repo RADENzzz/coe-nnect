@@ -268,7 +268,6 @@ export interface ScheduleChangeReviewList {
 export interface ScheduleChangeDecisionInput {
   action: 'accepted' | 'rejected';
   notes?: string | null;
-  acknowledgeConflicts?: boolean;
 }
 
 export interface ScheduleChangeDecisionResult {

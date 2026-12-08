@@ -1,6 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
-  IsBoolean,
   IsIn,
   IsOptional,
   IsString,
@@ -23,12 +22,4 @@ export class ReviewScheduleChangeDto {
   @IsString()
   @MaxLength(2000)
   notes?: string | null;
-
-  @ApiPropertyOptional({
-    description:
-      'Set after the reviewer has read and accepted the blocking conflicts.',
-  })
-  @IsOptional()
-  @IsBoolean()
-  acknowledgeConflicts?: boolean;
 }

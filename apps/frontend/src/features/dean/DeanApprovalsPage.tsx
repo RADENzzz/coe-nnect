@@ -589,6 +589,8 @@ export default function DeanApprovalsPage() {
   const changePendingCount = changeRequests.filter(
     (r) => r.status === 'pending',
   ).length;
+  const pendingDecisionCount =
+    publishPendingCount + unfinalizePendingCount + changePendingCount;
   const reviewCount = schedules.filter((s) => s.status === 'review').length;
   const finalizedCount = schedules.filter(
     (s) => s.status === 'finalized' || s.status === 'published',
@@ -610,6 +612,13 @@ export default function DeanApprovalsPage() {
     setDeptFilter('');
     setSectionFilter('');
     setFacultyFilter('');
+  };
+
+  const openPendingQueue = (
+    tab: 'publish' | 'unfinalize' | 'change',
+  ) => {
+    setRequestStatusFilter('pending');
+    handleTabChange(tab);
   };
 
   const sendActiveTermToIdp = async () => {
@@ -1052,9 +1061,9 @@ export default function DeanApprovalsPage() {
   const confirmCopy = pendingConfirm ? getConfirmCopy(pendingConfirm) : null;
 
   const tabs: { id: ApprovalTab; label: string }[] = [
-    { id: 'publish', label: `Publish requests (${publishPendingCount})` },
-    { id: 'unfinalize', label: `Unfinalize requests (${unfinalizePendingCount})` },
-    { id: 'change', label: `Change requests (${changePendingCount})` },
+    { id: 'publish', label: 'Publish requests' },
+    { id: 'unfinalize', label: 'Unfinalize requests' },
+    { id: 'change', label: 'Change requests' },
     { id: 'review', label: `Pending review (${reviewCount})` },
     { id: 'finalized', label: `Finalized & published (${finalizedCount})` },
     { id: 'all', label: `All schedules (${schedules.length})` },
@@ -1092,6 +1101,52 @@ export default function DeanApprovalsPage() {
           )}
         </div>
       </div>
+
+      <section
+        aria-labelledby="needs-your-decision-heading"
+        className="border border-slate-200 bg-white p-4"
+      >
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h2
+              id="needs-your-decision-heading"
+              className="text-sm font-bold text-slate-900"
+            >
+              Needs your decision
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              {pendingDecisionCount} pending request
+              {pendingDecisionCount === 1 ? '' : 's'}
+            </p>
+          </div>
+        </div>
+        <div className="mt-3 grid gap-2 sm:grid-cols-3">
+          <button
+            type="button"
+            onClick={() => openPendingQueue('publish')}
+            className="flex items-center justify-between border border-slate-200 px-3 py-2 text-left text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+          >
+            <span>Publish requests</span>
+            <span className="tabular-nums">{publishPendingCount}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => openPendingQueue('unfinalize')}
+            className="flex items-center justify-between border border-slate-200 px-3 py-2 text-left text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+          >
+            <span>Unfinalize requests</span>
+            <span className="tabular-nums">{unfinalizePendingCount}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => openPendingQueue('change')}
+            className="flex items-center justify-between border border-slate-200 px-3 py-2 text-left text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+          >
+            <span>Change requests</span>
+            <span className="tabular-nums">{changePendingCount}</span>
+          </button>
+        </div>
+      </section>
 
       {/* ── Six-tab workspace ── */}
       <div className="flex gap-0 border-b border-slate-200 overflow-x-auto" data-tour="dean-approvals-tabs">

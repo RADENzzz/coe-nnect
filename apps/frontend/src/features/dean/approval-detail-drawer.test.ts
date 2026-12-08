@@ -23,9 +23,35 @@ test('Dean approval drawer owns all three request decisions', () => {
   assert.match(source, /respondToChangeRequest/);
   assert.match(source, /feedback\.success\(/);
   assert.match(source, /feedback\.failed\(/);
-  assert.match(source, /if \(!remarks\.trim\(\)\) return;|Rejection remarks are required/);
+  assert.match(
+    source,
+    /if \(!remarks\.trim\(\)\) \{\s*feedback\.error\('Rejection remarks are required\.'/,
+  );
+  assert.match(
+    source,
+    /Approve remarks are optional\.[\s\S]*Rejecting requires remarks/,
+  );
   assert.doesNotMatch(source, /window\.alert|window\.confirm|window\.prompt/);
   assert.doesNotMatch(source, /respondToPublishRequest\([^)]*'published'/);
   assert.match(source, /queued for IDP automatically/);
   assert.doesNotMatch(source, /Send to IDP remains a separate manual step/);
+
+  const headerStart = source.indexOf('<header');
+  const scrollStart = source.indexOf('overflow-y-auto');
+  const approveAction = source.indexOf("onClick={() => decide('approve')}");
+  const rejectAction = source.indexOf("onClick={() => decide('reject')}");
+
+  assert.ok(headerStart >= 0);
+  assert.ok(scrollStart > headerStart);
+  assert.ok(approveAction > headerStart && approveAction < scrollStart);
+  assert.ok(rejectAction > headerStart && rejectAction < scrollStart);
+  assert.match(
+    source.slice(headerStart, scrollStart),
+    /requestTarget\?\.request\.status === 'pending'/,
+  );
+  assert.match(source.slice(headerStart, scrollStart), /shrink-0/);
+  assert.doesNotMatch(
+    source.slice(scrollStart),
+    /onClick=\{\(\) => decide\('(approve|reject)'\)\}/,
+  );
 });

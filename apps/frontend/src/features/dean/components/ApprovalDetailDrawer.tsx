@@ -311,23 +311,56 @@ export default function ApprovalDetailDrawer({
           <span className="w-10 h-1 bg-slate-300 rounded-full" />
         </div>
 
-        <header className="flex items-center justify-between px-5 py-4 border-b border-surface-variant">
-          <div>
-            <h2 className="text-lg font-bold text-primary">Approval details</h2>
-            <p className="text-xs text-on-surface-variant">
-              {requestTarget
-                ? 'Review the request and record your decision'
-                : 'Schedule overview and available actions'}
-            </p>
+        <header className="shrink-0 border-b border-surface-variant px-5 py-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-lg font-bold text-primary">Approval details</h2>
+              <p className="text-xs text-on-surface-variant">
+                {requestTarget
+                  ? 'Review the request and record your decision'
+                  : 'Schedule overview and available actions'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="tap-target hover:bg-surface-container-high flex items-center justify-center text-on-surface-variant -mr-2"
+              aria-label="Close"
+            >
+              <Icon name="close" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="tap-target hover:bg-surface-container-high flex items-center justify-center text-on-surface-variant -mr-2"
-            aria-label="Close"
-          >
-            <Icon name="close" />
-          </button>
+          {requestTarget?.request.status === 'pending' && (
+            <div className="mt-3 border-t border-surface-variant pt-3">
+              <p className="text-xs text-on-surface-variant">
+                Approve remarks are optional. Rejecting requires remarks; all
+                decisions are recorded for the requester.
+              </p>
+              <div className="mt-2 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => decide('approve')}
+                  disabled={decisionMutation.isPending}
+                  className="flex-1 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Approve
+                </button>
+                <button
+                  type="button"
+                  onClick={() => decide('reject')}
+                  disabled={decisionMutation.isPending}
+                  className="flex-1 rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Reject
+                </button>
+              </div>
+              {decisionMutation.isPending && (
+                <p className="mt-2 text-xs text-primary animate-pulse">
+                  Saving decision…
+                </p>
+              )}
+            </div>
+          )}
         </header>
 
         <div className="flex-1 overflow-y-auto p-5 space-y-5 overscroll-contain">
@@ -433,10 +466,6 @@ export default function ApprovalDetailDrawer({
               {requestTarget.request.status === 'pending' ? (
                 <div className="border-t border-surface-variant pt-4">
                   <p className="text-sm font-semibold text-on-surface">Decision</p>
-                  <p className="mt-1 text-xs text-on-surface-variant">
-                    Approve remarks are optional. Rejecting requires remarks;
-                    all decisions are recorded for the requester.
-                  </p>
                   <label
                     htmlFor="approval-decision-remarks"
                     className="mb-1.5 mt-3 block text-[11px] font-bold uppercase tracking-wider text-slate-500"
@@ -455,29 +484,6 @@ export default function ApprovalDetailDrawer({
                   <p className="mt-1 text-right text-xs text-slate-400">
                     {remarks.length}/500
                   </p>
-                  <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                    <button
-                      type="button"
-                      onClick={() => decide('approve')}
-                      disabled={decisionMutation.isPending}
-                      className="flex-1 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      Approve
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => decide('reject')}
-                      disabled={decisionMutation.isPending}
-                      className="flex-1 rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      Reject
-                    </button>
-                  </div>
-                  {decisionMutation.isPending && (
-                    <p className="mt-2 text-xs text-primary animate-pulse">
-                      Saving decision…
-                    </p>
-                  )}
                 </div>
               ) : (
                 <div className="border-t border-surface-variant pt-4">
