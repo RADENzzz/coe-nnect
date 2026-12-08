@@ -206,7 +206,10 @@ test('college dean approves the publish request', async ({ page }) => {
   ).toBeVisible();
 
   await page.getByPlaceholder(/Subject code or title/).fill(state.subjectCode);
-  await page.getByRole('button', { name: /^Publish requests \(/ }).click();
+  await page
+    .getByRole('region', { name: 'Needs your decision' })
+    .getByRole('button', { name: /^Publish requests/ })
+    .click();
   await expect(
     page
       .getByText(`${state.subjectCode} · ${state.sectionCode}`, { exact: true })
@@ -268,7 +271,11 @@ test('published schedule is visible on the timetable', async ({ page }) => {
   await openScheduleDetails(page);
 
   const drawer = page.getByRole('dialog', { name: 'Class details' });
-  await expect(drawer.getByText('Published', { exact: true })).toBeVisible();
+  await expect(
+    drawer
+      .getByRole('region', { name: 'Schedule workflow' })
+      .locator('[aria-current="step"]'),
+  ).toHaveText('Published');
   await expect(drawer.getByRole('combobox')).toHaveCount(0);
   await expect(
     drawer.getByText(state.subjectCode, { exact: true }),

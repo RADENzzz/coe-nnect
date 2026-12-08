@@ -428,7 +428,8 @@ async function deanApprove(browser: Browser): Promise<{
     .getByPlaceholder(/Subject code or title/)
     .fill(state.subjectCode);
   await session.page
-    .getByRole('button', { name: /^Publish requests \(/ })
+    .getByRole('region', { name: 'Needs your decision' })
+    .getByRole('button', { name: /^Publish requests/ })
     .click();
   await expect(
     session.page
@@ -996,10 +997,11 @@ test('reuse skips protected rows and keeps unmatched drafts', async ({ page }) =
   await expect(scheduleBlock(page)).toBeVisible();
   await openScheduleDetails(page);
   await expect(
-    page.getByRole('dialog', { name: 'Class details' }).getByText('Published', {
-      exact: true,
-    }),
-  ).toBeVisible();
+    page
+      .getByRole('dialog', { name: 'Class details' })
+      .getByRole('region', { name: 'Schedule workflow' })
+      .locator('[aria-current="step"]'),
+  ).toHaveText('Published');
   await page.getByRole('dialog', { name: 'Class details' }).getByLabel('Close').click();
 
   const reviewBlock = page.getByRole('button', { name: blockLabel(ROWS[2]) });
