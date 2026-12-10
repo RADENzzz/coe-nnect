@@ -94,6 +94,13 @@ export default defineRailway((ctx) => {
       // Cap CAPTCHA signing secret. Login fails closed when this is missing.
       CAP_SECRET: preserve(),
 
+      // Plano Department Head authentication. Leave the flag false until the
+      // bridge secret and base URL are set in the Railway dashboard.
+      PLANO_AUTH_ENABLED: preserve(),
+      PLANO_AUTH_BASE_URL: preserve(),
+      PLANO_AUTH_TIMEOUT_MS: "20000",
+      PLANO_AUTH_BRIDGE_SECRET: preserve(),
+
       // IDP integration (Pattern A fallback, Pattern C device access, and
       // webhook verification). Leave unset when the integration is disabled.
       IDP_ENABLED: preserve(),
