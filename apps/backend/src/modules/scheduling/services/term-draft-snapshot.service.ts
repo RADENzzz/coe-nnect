@@ -518,6 +518,7 @@ export class TermDraftSnapshotService {
         scheduleId: `snapshot:${index}`,
         termId: dto.termId,
         subjectId: subject.value.id,
+        isElective: subject.value.isElective,
         facultyId: faculty.value.facultyId ?? null,
         roomId: room.value.roomId ?? null,
         externalRoomName: room.value.externalName ?? null,

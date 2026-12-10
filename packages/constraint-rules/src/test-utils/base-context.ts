@@ -22,6 +22,7 @@ const defaultSubject: SubjectContext = {
   labUnits: 0,
   requiredRoomType: null,
   deptId: 'd1',
+  isElective: false,
 };
 
 const defaultSection: SectionContext = { sectionCode: '1A' };

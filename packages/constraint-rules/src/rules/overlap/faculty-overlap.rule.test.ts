@@ -21,6 +21,7 @@ describe('H-1 faculty overlap', () => {
           scheduleId: 'existing-1',
           termId: 't1',
           subjectId: 'other',
+          isElective: false,
           facultyId: 'f1',
           roomId: 'r1',
           section: null,
@@ -28,6 +29,29 @@ describe('H-1 faculty overlap', () => {
           dayOfWeek: 'Monday',
           startTime: '10:00',
           endTime: '11:30',
+        },
+      ],
+    });
+    expect(facultyOverlapRule.validate(ctx).status).toBe('fail');
+  });
+
+  it('fails for elective classes that share faculty time', () => {
+    const ctx = baseContext({
+      subject: { isElective: true },
+      timeSlot: { dayOfWeek: 'Monday', startTime: '09:00', endTime: '10:30' },
+      existingSchedule: [
+        {
+          scheduleId: 'existing-1',
+          termId: 't1',
+          subjectId: 'other',
+          facultyId: 'f1',
+          roomId: 'r1',
+          section: '1A',
+          loadType: 'lecture',
+          dayOfWeek: 'Monday',
+          startTime: '10:00',
+          endTime: '11:30',
+          isElective: true,
         },
       ],
     });
@@ -42,6 +66,7 @@ describe('H-1 faculty overlap', () => {
           scheduleId: 'existing-1',
           termId: 't1',
           subjectId: 'other',
+          isElective: false,
           facultyId: 'f1',
           roomId: 'r1',
           section: null,
@@ -64,6 +89,7 @@ describe('H-1 faculty overlap', () => {
           scheduleId: 'existing-1',
           termId: 't1',
           subjectId: 'other',
+          isElective: false,
           facultyId: 'f1',
           roomId: 'r1',
           section: null,

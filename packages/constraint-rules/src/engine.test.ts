@@ -9,7 +9,7 @@ const ctx = {
   subject: {
     subjectId: 's1', subjectCode: 'CPE 101', title: 'PLD',
     totalUnits: 3, lectureUnits: 3, labUnits: 0,
-    requiredRoomType: null, deptId: 'd1',
+    requiredRoomType: null, deptId: 'd1', isElective: false,
   },
   section: { sectionCode: '1A' },
   faculty: null,

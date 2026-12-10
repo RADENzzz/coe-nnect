@@ -9,6 +9,7 @@ const row = (
   start: string,
   end: string,
   section = '1A',
+  isElective = false,
 ): ScheduleEntryContext => ({
   scheduleId: id,
   termId: 't1',
@@ -20,6 +21,7 @@ const row = (
   dayOfWeek: day,
   startTime: start,
   endTime: end,
+  isElective,
 });
 
 describe('H-3 section overlap', () => {
@@ -37,6 +39,33 @@ describe('H-3 section overlap', () => {
     const ctx = baseContext({
       timeSlot: { dayOfWeek: 'Monday', startTime: '09:00', endTime: '10:30' },
       existingSchedule: [row('e1', 'Monday', '10:00', '11:30')],
+    });
+    expect(sectionOverlapRule.validate(ctx).status).toBe('fail');
+  });
+
+  it('passes when both overlapping classes are electives', () => {
+    const ctx = baseContext({
+      subject: { isElective: true },
+      timeSlot: { dayOfWeek: 'Monday', startTime: '09:00', endTime: '10:30' },
+      existingSchedule: [row('e1', 'Monday', '10:00', '11:30', '1A', true)],
+    });
+    expect(sectionOverlapRule.validate(ctx).status).toBe('pass');
+  });
+
+  it('fails when an elective overlaps a required subject', () => {
+    const ctx = baseContext({
+      subject: { isElective: true },
+      timeSlot: { dayOfWeek: 'Monday', startTime: '09:00', endTime: '10:30' },
+      existingSchedule: [row('e1', 'Monday', '10:00', '11:30')],
+    });
+    expect(sectionOverlapRule.validate(ctx).status).toBe('fail');
+  });
+
+  it('fails when a required subject overlaps an elective', () => {
+    const ctx = baseContext({
+      subject: { isElective: false },
+      timeSlot: { dayOfWeek: 'Monday', startTime: '09:00', endTime: '10:30' },
+      existingSchedule: [row('e1', 'Monday', '10:00', '11:30', '1A', true)],
     });
     expect(sectionOverlapRule.validate(ctx).status).toBe('fail');
   });

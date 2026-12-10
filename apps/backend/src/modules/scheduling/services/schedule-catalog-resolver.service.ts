@@ -9,7 +9,12 @@ import { Subject } from '../../subjects/entities/subject.entity';
 import { PublishedVersionEntry } from './term-published-version.service';
 
 export type CatalogResult<T> = { value?: T; reason?: string; missing?: boolean };
-export type ResolvedSubject = { id: string; code: string; deptId: string | null };
+export type ResolvedSubject = {
+  id: string;
+  code: string;
+  deptId: string | null;
+  isElective: boolean;
+};
 export type ResolvedSection = {
   section: string | null;
   sectionId: string | null;
@@ -74,6 +79,7 @@ export class ScheduleCatalogResolver {
         id: String(subject.subjectId),
         code: subject.subjectCode ?? String(id),
         deptId: subject.deptId == null ? null : String(subject.deptId),
+        isElective: subject.isElective === true,
       },
     };
   }

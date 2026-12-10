@@ -13,6 +13,7 @@ const row = (
   scheduleId: id,
   termId: 't1',
   subjectId,
+  isElective: false,
   facultyId: 'f1',
   roomId: 'r1',
   section: '1A',

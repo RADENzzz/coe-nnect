@@ -9,6 +9,7 @@ const row = (
   start: string,
   end: string,
   roomId = 'r1',
+  isElective = false,
 ): ScheduleEntryContext => ({
   scheduleId: id,
   termId: 't1',
@@ -20,6 +21,7 @@ const row = (
   dayOfWeek: day,
   startTime: start,
   endTime: end,
+  isElective,
 });
 
 describe('H-2 room overlap', () => {
@@ -37,6 +39,15 @@ describe('H-2 room overlap', () => {
     const ctx = baseContext({
       timeSlot: { dayOfWeek: 'Monday', startTime: '09:00', endTime: '10:30' },
       existingSchedule: [row('e1', 'Monday', '10:00', '11:30')],
+    });
+    expect(roomOverlapRule.validate(ctx).status).toBe('fail');
+  });
+
+  it('fails for elective classes that share a room time', () => {
+    const ctx = baseContext({
+      subject: { isElective: true },
+      timeSlot: { dayOfWeek: 'Monday', startTime: '09:00', endTime: '10:30' },
+      existingSchedule: [row('e1', 'Monday', '10:00', '11:30', 'r1', true)],
     });
     expect(roomOverlapRule.validate(ctx).status).toBe('fail');
   });

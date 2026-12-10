@@ -340,6 +340,7 @@ describe('TermDraftSnapshotService', () => {
           title: 'Subject S1',
           deptId: '2',
           isActive: true,
+          isElective: true,
         },
       ]) as any,
       createFakeRepository([
@@ -358,6 +359,7 @@ describe('TermDraftSnapshotService', () => {
     const ruleContextBuilder = {
       build: jest.fn(async () => ({ existingSchedule: [] })),
     };
+    const evaluatedContexts: any[] = [];
     const service = new TermDraftSnapshotService(
       snapshotRepo as any,
       {} as any,
@@ -366,12 +368,15 @@ describe('TermDraftSnapshotService', () => {
       catalog as any,
       ruleContextBuilder as any,
       {
-        evaluate: jest.fn(() => ({
-          valid: true,
-          hardConflicts: [],
-          softWarnings: [],
-          evaluations: [],
-        })),
+        evaluate: jest.fn((context: any) => {
+          evaluatedContexts.push(context);
+          return {
+            valid: true,
+            hardConflicts: [],
+            softWarnings: [],
+            evaluations: [],
+          };
+        }),
       } as any,
       { isActive: jest.fn(async () => true) } as any,
       {
@@ -393,5 +398,6 @@ describe('TermDraftSnapshotService', () => {
     assert.ok(firstCache.subjects instanceof Map);
     assert.ok(firstCache.existingSchedule instanceof Map);
     assert.ok('config' in firstCache);
+    assert.equal(evaluatedContexts[1].existingSchedule[0].isElective, true);
   });
 });
