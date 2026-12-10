@@ -24,6 +24,7 @@ export interface UserProfile {
   dept_active: boolean | null;
   faculty_id: number | null;
   first_name: string;
+  authProvider?: 'local' | 'plano';
 }
 
 interface AuthState {

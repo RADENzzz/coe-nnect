@@ -21,6 +21,7 @@
     "test:e2e": "jest --config ./test/jest-e2e.json --runInBand",
     "typecheck": "tsc --noEmit",
     "typecheck:test": "tsc -p tsconfig.spec.json",
+    "plano:cutover": "ts-node -r tsconfig-paths/register -r dotenv/config src/database/seeds/plano-cutover.ts",
     "reset:demo": "ts-node -r tsconfig-paths/register src/database/seeds/reset.ts"
   },
   "dependencies": {

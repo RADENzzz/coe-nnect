@@ -12,6 +12,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { IsNull, Not, Raw, Repository } from 'typeorm';
 import { SupabaseService } from '../../database/supabase.service';
 import { MailService, type MailMessage } from '../mail/mail.service';
+import { PlanoAuthClientService } from '../plano-auth/plano-auth-client.service';
 import { User } from '../users/entities/user.entity';
 import { UserRecovery } from './entities/user-recovery.entity';
 
@@ -44,6 +45,7 @@ export class RecoveryService {
     @InjectRepository(User) private readonly userRepo: Repository<User>,
     @InjectRepository(UserRecovery)
     private readonly recoveryRepo: Repository<UserRecovery>,
+    private readonly planoAuth: PlanoAuthClientService,
   ) {}
 
   async getSettings(userId: string): Promise<RecoverySettings> {
@@ -251,6 +253,12 @@ export class RecoveryService {
       return { success: true };
     }
 
+    // Plano-managed heads choose their password in Plano. Answer exactly as
+    // if a link was sent so this endpoint cannot enumerate accounts.
+    if (this.isPlanoManaged(user)) {
+      return { success: true };
+    }
+
     const row = await this.getOrCreateRow(user.userId);
     const token = this.createToken();
     row.resetTokenHash = this.hashToken(token);
@@ -295,6 +303,12 @@ export class RecoveryService {
       );
     }
 
+    if (this.isPlanoManaged(user)) {
+      throw new BadRequestException(
+        'This account is managed by Plano. Sign in with your Plano credentials instead.',
+      );
+    }
+
     const consumed = await this.recoveryRepo.update(
       { userId: row.userId, resetTokenHash: hash },
       { resetTokenHash: null, resetTokenExpiresAt: null },
@@ -323,6 +337,19 @@ export class RecoveryService {
 
     this.logger.log(`Password reset completed for user=${row.userId}`);
     return { success: true };
+  }
+
+  /**
+   * A head is Plano-managed as soon as the integration is enabled, even if
+   * the lazy cutover has not marked the row yet. Until then the old local
+   * password would still work directly against Supabase Auth, bypassing
+   * Plano entirely, so recovery must not issue one.
+   */
+  private isPlanoManaged(user: Pick<User, 'authProvider' | 'role'>): boolean {
+    return (
+      user.authProvider === 'plano' ||
+      (user.role === 'department_head' && this.planoAuth.enabled)
+    );
   }
 
   private async getOrCreateRow(userId: string): Promise<UserRecovery> {

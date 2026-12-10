@@ -7,11 +7,13 @@ import { Faculty } from '../faculty/entities/faculty.entity';
 import { UsersService } from './users.service';
 import { UsersController } from './users.controller';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { PlanoAuthModule } from '../plano-auth/plano-auth.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([User, UserPresence, Department, Faculty]),
     NotificationsModule,
+    PlanoAuthModule,
   ],
   controllers: [UsersController],
   providers: [UsersService],

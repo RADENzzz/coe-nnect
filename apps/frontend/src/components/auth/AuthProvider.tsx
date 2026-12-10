@@ -7,7 +7,7 @@ async function fetchProfile(userId: string): Promise<UserProfile | null> {
   const { data, error } = await supabase
     .from('users')
     .select(
-      `user_id, username, email, role, dept_id, faculty_id,
+      `user_id, username, email, role, dept_id, faculty_id, auth_provider,
        department:dept_id ( dept_code, dept_name, is_active ),
        faculty:faculty_id ( first_name )`,
     )
@@ -48,6 +48,9 @@ async function fetchProfile(userId: string): Promise<UserProfile | null> {
     dept_active: deptActive,
     faculty_id: data.faculty_id,
     first_name: fac?.first_name ?? data.username ?? 'User',
+    authProvider: ((data as any).auth_provider ?? 'local') as
+      | 'local'
+      | 'plano',
   };
 }
 

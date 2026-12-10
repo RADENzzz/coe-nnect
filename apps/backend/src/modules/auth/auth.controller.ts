@@ -21,6 +21,14 @@ export class AuthController {
     return this.auth.login(dto.email, dto.password, dto.capToken);
   }
 
+  /** Public — tells the SPA whether Department Heads use Plano or a local password. */
+  @Public()
+  @ApiSecurity({})
+  @Get('providers')
+  providers() {
+    return this.auth.getProviderInfo();
+  }
+
   /**
    * Re-check the signed-in user's password for a sensitive action (deleting a
    * user, deactivating a department). No Cap solve is required because the

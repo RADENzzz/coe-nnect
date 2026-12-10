@@ -17,6 +17,8 @@ export type UserRole =
   | 'department_head'
   | 'viewer';
 
+export type AuthProvider = 'local' | 'plano';
+
 @Entity('users')
 export class User {
   @PrimaryColumn('uuid', { name: 'user_id' })
@@ -54,6 +56,23 @@ export class User {
 
   @Column({ name: 'is_active', default: true })
   isActive: boolean;
+
+  @Column({ name: 'auth_provider', type: 'text', default: 'local' })
+  authProvider: AuthProvider;
+
+  /**
+   * Plano's numeric account id. TypeORM maps Postgres bigint to string, so
+   * compare it with String(...) rather than with a number.
+   */
+  @Column({ name: 'plano_account_id', type: 'bigint', nullable: true })
+  planoAccountId: string | null;
+
+  @Column({
+    name: 'plano_last_verified_at',
+    type: 'timestamptz',
+    nullable: true,
+  })
+  planoLastVerifiedAt: Date | null;
 
   @Column({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;

@@ -19,6 +19,7 @@ export interface UserRecord {
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
+  authProvider?: 'local' | 'plano';
 }
 
 /**
@@ -38,7 +39,7 @@ export interface UserDirectoryRecord {
 
 export interface CreateUserInput {
   email: string;
-  password: string;
+  password?: string;
   username: string;
   role: UserRole;
   deptId?: string;

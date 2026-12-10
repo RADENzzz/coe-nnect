@@ -30,10 +30,11 @@ export class CreateUserDto {
   email!: string;
 
   /**
-   * Matches the frontend rule enforced in AdminUsersPage and
-   * mirrored in ChangePasswordDto. Prevents API-level bypass of the
-   * client-side regex.
+   * Required for local accounts. Omitted when an admin creates a Department
+   * Head while Plano auth is ready; UsersService generates a random
+   * placeholder so the account cannot be signed into directly.
    */
+  @IsOptional()
   @IsString()
   @MinLength(8, { message: 'Password must be at least 8 characters.' })
   @Matches(
@@ -45,7 +46,7 @@ export class CreateUserDto {
         'special character (@$!%*?&).',
     },
   )
-  password!: string;
+  password?: string;
 
   @IsString()
   @MinLength(3)

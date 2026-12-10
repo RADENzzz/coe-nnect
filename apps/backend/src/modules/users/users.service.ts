@@ -5,8 +5,10 @@ import {
   ConflictException,
   BadRequestException,
   UnauthorizedException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { randomBytes } from 'node:crypto';
 import { In, Repository } from 'typeorm';
 import { SupabaseService } from '../../database/supabase.service';
 import { Department } from '../departments/entities/department.entity';
@@ -15,7 +17,9 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { NotificationDispatcherService } from '../notifications/notification-dispatcher.service';
 import { RecipientsService } from '../notifications/recipients.service';
+import { PlanoAuthClientService } from '../plano-auth/plano-auth-client.service';
 import { User, UserRole } from './entities/user.entity';
+import type { AuthProvider } from './entities/user.entity';
 import { UserPresence } from './entities/user-presence.entity';
 
 @Injectable()
@@ -36,6 +40,7 @@ export class UsersService {
     @InjectRepository(Faculty) private facultyRepo: Repository<Faculty>,
     private readonly dispatcher: NotificationDispatcherService,
     private readonly recipients: RecipientsService,
+    private readonly planoAuth: PlanoAuthClientService,
   ) {}
 
   async findAll(): Promise<User[]> {
@@ -145,6 +150,15 @@ export class UsersService {
       );
     }
 
+    const usePlano =
+      dto.role === 'department_head' && this.planoAuth.isReady;
+    if (!usePlano && !dto.password) {
+      throw new BadRequestException('Password is required for this account.');
+    }
+    const initialPassword = usePlano
+      ? randomBytes(32).toString('base64url')
+      : dto.password!;
+
     // 3. Build app_metadata
     const appMetadata = await this.buildAppMetadata({
       role: dto.role,
@@ -158,7 +172,7 @@ export class UsersService {
       .getAdminClient()
       .auth.admin.createUser({
         email: dto.email,
-        password: dto.password,
+        password: initialPassword,
         email_confirm: true,
         app_metadata: appMetadata,
         user_metadata: {
@@ -196,6 +210,7 @@ export class UsersService {
           deptId: dto.deptId ?? null,
           facultyId: dto.facultyId ?? null,
           isActive: true,
+          authProvider: usePlano ? 'plano' : 'local',
         }),
       );
     } else {
@@ -219,6 +234,11 @@ export class UsersService {
       }
       if ((profile.facultyId ?? null) !== intendedFacultyId) {
         profile.facultyId = intendedFacultyId;
+        dirty = true;
+      }
+      const intendedProvider: AuthProvider = usePlano ? 'plano' : 'local';
+      if ((profile.authProvider ?? 'local') !== intendedProvider) {
+        profile.authProvider = intendedProvider;
         dirty = true;
       }
 
@@ -366,20 +386,79 @@ export class UsersService {
       );
     }
 
+    const wasPlano = user.authProvider === 'plano';
+
     if (dto.username !== undefined) user.username = dto.username;
     if (dto.role !== undefined) user.role = dto.role as any;
     if (dto.deptId !== undefined) user.deptId = dto.deptId || null;
     if (dto.facultyId !== undefined) user.facultyId = dto.facultyId || null;
     if (dto.isActive !== undefined) user.isActive = dto.isActive;
 
-    const saved = await this.userRepo.save(user);
+    let providerPassword: string | undefined;
+    if (finalRole !== 'department_head') {
+      user.authProvider = 'local';
+      if (wasPlano) {
+        // The bridge is no longer accepted. A random password keeps the old
+        // bridge from working and lets recovery restore access normally.
+        providerPassword = randomBytes(32).toString('base64url');
+      }
+    } else if (this.planoAuth.isReady) {
+      user.authProvider = 'plano';
+      if (!wasPlano) {
+        // Promotion: close the local-password window immediately.
+        const bridge = this.planoAuth.bridgePasswordFor(userId);
+        if (bridge) providerPassword = bridge;
+      }
+    }
 
     const appMetadata = await this.buildAppMetadata({
-      role: saved.role,
-      username: saved.username,
-      deptId: saved.deptId ?? null,
-      facultyId: saved.facultyId ?? null,
+      role: user.role,
+      username: user.username,
+      deptId: user.deptId ?? null,
+      facultyId: user.facultyId ?? null,
     });
+
+    if (providerPassword) {
+      // Change the Supabase password before flipping the local row. If this
+      // fails, the account stays on its previous provider and a promoted head
+      // keeps only the local password it already had.
+      let error: { message: string } | null;
+      try {
+        const result = await this.supabase
+          .getAdminClient()
+          .auth.admin.updateUserById(userId, {
+            app_metadata: appMetadata,
+            ban_duration: user.isActive ? 'none' : '876000h',
+            password: providerPassword,
+          });
+        error = result.error;
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        this.logger.error(
+          `Failed to sync the provider password for ${userId}: ${message}`,
+        );
+        throw new ServiceUnavailableException({
+          code: 'AUTH_PROVIDER_SYNC_FAILED',
+          message:
+            'The sign-in provider could not be updated. The account was not changed; please retry.',
+        });
+      }
+
+      if (error) {
+        this.logger.error(
+          `Failed to sync the provider password for ${userId}: ${error.message}`,
+        );
+        throw new ServiceUnavailableException({
+          code: 'AUTH_PROVIDER_SYNC_FAILED',
+          message:
+            'The sign-in provider could not be updated. The account was not changed; please retry.',
+        });
+      }
+
+      return this.userRepo.save(user);
+    }
+
+    const saved = await this.userRepo.save(user);
 
     // ── Sync with Supabase Auth (app_metadata + ban status) ──
     try {
@@ -413,6 +492,17 @@ export class UsersService {
     currentPassword: string,
     newPassword: string,
   ): Promise<{ success: true }> {
+    const user = await this.userRepo.findOne({ where: { userId } });
+    if (
+      user &&
+      (user.authProvider === 'plano' ||
+        (user.role === 'department_head' && this.planoAuth.enabled))
+    ) {
+      throw new BadRequestException(
+        'Your password is managed by Plano. Change it in Plano instead.',
+      );
+    }
+
     // ── Rate limit: 5 attempts per user per 5 min ──
     const key = `pwd:${userId}`;
     const now = Date.now();

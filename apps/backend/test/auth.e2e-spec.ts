@@ -15,6 +15,7 @@ describe('AuthController (e2e)', () => {
     login: jest.fn(),
     reauthenticate: jest.fn(),
     getProfile: jest.fn(),
+    getProviderInfo: jest.fn(),
   };
   const fakeSupabase = createFakeSupabase();
 
@@ -34,6 +35,7 @@ describe('AuthController (e2e)', () => {
     authService.login.mockReset();
     authService.reauthenticate.mockReset();
     authService.getProfile.mockReset();
+    authService.getProviderInfo.mockReset();
   });
 
   afterAll(async () => {
@@ -66,6 +68,19 @@ describe('AuthController (e2e)', () => {
       'Demo!2345',
       'solved-token',
     );
+  });
+
+  it('exposes the Department Head provider publicly', async () => {
+    authService.getProviderInfo.mockReturnValueOnce({
+      departmentHead: 'plano',
+    });
+
+    const response = await request(app.getHttpServer())
+      .get('/v1/auth/providers')
+      .expect(200);
+
+    expect(response.body).toEqual({ departmentHead: 'plano' });
+    expect(authService.getProviderInfo).toHaveBeenCalledTimes(1);
   });
 
   it('rejects a login without a Cap token', async () => {

@@ -143,6 +143,9 @@ export default function UserDrawer({
               {ROLE_LABELS[user.role] ?? user.role}
             </StatusBadge>
             <ActiveBadge isActive={user.isActive} />
+            {user.authProvider === 'plano' && (
+              <StatusBadge tone="purple">Plano</StatusBadge>
+            )}
             {isSelf && (
               <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-500/20 text-amber-500 border border-amber-500/30">
                 <Icon name="lock" size={10} />
@@ -159,6 +162,15 @@ export default function UserDrawer({
               href={`mailto:${user.email}`}
               onCopy={() => copy('email', user.email)}
               copied={copiedKey === 'email'}
+            />
+            <InfoRow
+              label="Sign-in"
+              icon="lock"
+              value={
+                user.authProvider === 'plano'
+                  ? 'Plano (ADP-Server)'
+                  : 'CoE-NNECT password'
+              }
             />
             <InfoRow
               label="User ID"
