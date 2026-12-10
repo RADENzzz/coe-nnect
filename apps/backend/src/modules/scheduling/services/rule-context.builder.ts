@@ -122,6 +122,16 @@ function parseClockMinutes(value: unknown): number | null {
   return Number(match[1]) * 60 + minutes;
 }
 
+function isElectiveSubjectRelation(value: unknown): boolean {
+  const subject = Array.isArray(value) ? value[0] : value;
+  return (
+    typeof subject === 'object' &&
+    subject !== null &&
+    'is_elective' in subject &&
+    subject.is_elective === true
+  );
+}
+
 /** Returns a fresh config so request-scoped overrides never touch the cache. */
 function configWithDuration(
   config: SchedulingConfig,
@@ -358,7 +368,7 @@ export class RuleContextBuilder {
       const { data, error } = await this.db
         .from('subject')
         .select(
-          'subject_id, subject_code, title, total_units, lecture_units, lab_units, required_room_type, dept_id',
+          'subject_id, subject_code, title, total_units, lecture_units, lab_units, required_room_type, dept_id, is_elective',
         )
         .eq('subject_id', subjectId)
         .single();
@@ -379,6 +389,7 @@ export class RuleContextBuilder {
         labUnits: Number(data.lab_units),
         requiredRoomType: data.required_room_type ?? null,
         deptId: String(data.dept_id),
+        isElective: data.is_elective === true,
       };
     });
   }
@@ -561,7 +572,7 @@ export class RuleContextBuilder {
       let query = this.db
         .from('schedule')
         .select(
-          'schedule_id, term_id, subject_id, faculty_id, room_id, external_room_name, section, load_type, day_of_week, start_time, end_time',
+          'schedule_id, term_id, subject_id, faculty_id, room_id, external_room_name, section, load_type, day_of_week, start_time, end_time, subject:subject_id ( is_elective )',
         )
         .eq('term_id', termId)
         .eq('day_of_week', dayOfWeek);
@@ -583,6 +594,7 @@ export class RuleContextBuilder {
         scheduleId: String(row.schedule_id),
         termId: String(row.term_id),
         subjectId: String(row.subject_id),
+        isElective: isElectiveSubjectRelation(row.subject),
         facultyId: row.faculty_id ? String(row.faculty_id) : null,
         roomId: row.room_id ? String(row.room_id) : null,
         externalRoomName: (row as any).external_room_name ?? null, // ← NEW

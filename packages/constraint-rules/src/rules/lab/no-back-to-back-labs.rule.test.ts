@@ -13,6 +13,7 @@ const labRow = (
   scheduleId: id,
   termId: 't1',
   subjectId: 'subj-x',
+  isElective: false,
   facultyId: opts.facultyId ?? 'f1',
   roomId: 'r1',
   section: opts.section ?? '1A',

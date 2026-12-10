@@ -11,6 +11,7 @@ const sibling = (
   scheduleId: 'e1',
   termId: 't1',
   subjectId,
+  isElective: false,
   facultyId: 'f1',
   roomId: 'r1',
   section,

@@ -4,9 +4,9 @@ import type { RuleResult } from '../../types/rule-result.type';
 import { timesOverlap, toMinutes } from '../../utils/time.util';
 
 /**
- * H-3: A section (student cohort) cannot have two classes whose time
- * ranges overlap on the same day. Silent when `section.sectionCode`
- * is null (unassigned plots).
+ * H-3: A section (student cohort) cannot have overlapping classes on the
+ * same day, except when both subjects are electives. Silent when
+ * `section.sectionCode` is null (unassigned plots).
  */
 export const sectionOverlapRule: ConstraintRule = {
   id: 'H-3',
@@ -33,6 +33,8 @@ export const sectionOverlapRule: ConstraintRule = {
       const rowEnd = toMinutes(row.endTime);
 
       if (timesOverlap(candidateStart, candidateEnd, rowStart, rowEnd)) {
+        if (ctx.subject.isElective && row.isElective) continue;
+
         return {
           status: 'fail',
           reason: `Section ${section.sectionCode} already has a class on ${timeSlot.dayOfWeek} from ${row.startTime} to ${row.endTime}.`,

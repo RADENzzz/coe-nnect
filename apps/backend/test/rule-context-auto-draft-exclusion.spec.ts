@@ -23,7 +23,9 @@ function makeQuery(result: QueryResult) {
   return q;
 }
 
-function createSupabaseMock() {
+function createSupabaseMock(
+  options: { includeMissingElectiveRelation?: boolean } = {},
+) {
   const scheduleRows = [
     {
       schedule_id: 'keep-1',
@@ -37,6 +39,7 @@ function createSupabaseMock() {
       day_of_week: 'Monday',
       start_time: '08:00',
       end_time: '09:00',
+      subject: { is_elective: true },
     },
     {
       schedule_id: 'drop-1',
@@ -50,7 +53,25 @@ function createSupabaseMock() {
       day_of_week: 'Monday',
       start_time: '09:00',
       end_time: '10:00',
+      subject: [{ is_elective: false }],
     },
+    ...(options.includeMissingElectiveRelation
+      ? [
+          {
+            schedule_id: 'missing-1',
+            term_id: 'term-1',
+            subject_id: 'sub-3',
+            faculty_id: 'fac-1',
+            room_id: 'room-3',
+            external_room_name: null,
+            section: 'SEC-1',
+            load_type: 'lecture',
+            day_of_week: 'Monday',
+            start_time: '10:00',
+            end_time: '11:00',
+          },
+        ]
+      : []),
   ];
 
   const facultyRow = {
@@ -72,6 +93,7 @@ function createSupabaseMock() {
     lab_units: 0,
     required_room_type: 'lecture',
     dept_id: 'dept-1',
+    is_elective: true,
   };
 
   const calls: Array<{ table: string; op: string; args: any[] }> = [];
@@ -213,6 +235,35 @@ function createSupabaseMock() {
 }
 
 describe('RuleContextBuilder auto-draft exclusion', () => {
+  it('loads elective classification for candidates and existing schedule rows', async () => {
+    const { client } = createSupabaseMock({
+      includeMissingElectiveRelation: true,
+    });
+    const builder = new RuleContextBuilder({
+      getAdminClient: () => client,
+    } as any);
+
+    const context = await builder.build({
+      termId: 'term-1',
+      subjectId: 'sub-1',
+      dayOfWeek: 'Monday',
+      startTime: '08:00',
+      endTime: '09:00',
+    } as any);
+
+    expect(context.subject.isElective).toBe(true);
+    expect(
+      context.existingSchedule.map(({ scheduleId, isElective }) => [
+        scheduleId,
+        isElective,
+      ]),
+    ).toEqual([
+      ['keep-1', true],
+      ['drop-1', false],
+      ['missing-1', false],
+    ]);
+  });
+
   it('excludes listed schedule ids from existingSchedule', async () => {
     const { client } = createSupabaseMock();
     const builder = new RuleContextBuilder({

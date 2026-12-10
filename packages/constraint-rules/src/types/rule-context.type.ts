@@ -16,6 +16,7 @@ export interface SubjectContext {
   labUnits: number;
   requiredRoomType: string | null;
   deptId: string;
+  isElective: boolean;
 }
 
 export interface SectionContext {
@@ -87,6 +88,7 @@ export interface ScheduleEntryContext {
   scheduleId: string;
   termId: string;
   subjectId: string;
+  isElective: boolean;
   facultyId: string | null;
   roomId: string | null;
   /**
