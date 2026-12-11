@@ -190,6 +190,31 @@ describe('UsersService auth provider lifecycle', () => {
     );
   });
 
+  it('keeps a local head on the local provider when only their profile changes', async () => {
+    const { service, updateUserById } = createService({
+      users: [
+        {
+          userId: 'u1',
+          username: 'head',
+          email: 'head@wmsu.edu.ph',
+          role: 'department_head',
+          deptId: '1',
+          authProvider: 'local',
+          isActive: true,
+        },
+      ],
+    });
+
+    const saved = await service.update('u1', { username: 'head-renamed' });
+
+    expect(saved.authProvider).toBe('local');
+    expect(updateUserById).toHaveBeenCalledTimes(1);
+    expect(updateUserById).toHaveBeenCalledWith(
+      'u1',
+      expect.not.objectContaining({ password: expect.anything() }),
+    );
+  });
+
   it('does not flip the provider when Supabase cannot set the bridge', async () => {
     const { service, updateUserById, userRepo } = createService({
       users: [

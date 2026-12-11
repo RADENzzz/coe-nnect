@@ -176,7 +176,7 @@ export default function UserFormModal({
     if (mode === 'create') {
       onCreate({
         email: form.email,
-        password: form.password || undefined,
+        password: planoHead ? undefined : form.password || undefined,
         username: form.username,
         role: form.role,
         deptId: form.deptId || undefined,
