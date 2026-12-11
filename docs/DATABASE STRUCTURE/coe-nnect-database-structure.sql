@@ -963,7 +963,7 @@ CREATE TABLE public.prospectus (
     slot_label text,
     deactivated_by_subject boolean DEFAULT false NOT NULL,
     CONSTRAINT prospectus_lab_minutes_per_session_check CHECK (((lab_minutes_per_session >= 60) AND (lab_minutes_per_session <= 300))),
-    CONSTRAINT prospectus_lab_sessions_per_week_check CHECK (((lab_sessions_per_week >= 1) AND (lab_sessions_per_week <= 3))),
+    CONSTRAINT prospectus_lab_sessions_per_week_check CHECK (((lab_sessions_per_week >= 1) AND (lab_sessions_per_week <= 4))),
     CONSTRAINT prospectus_lecture_minutes_per_session_check CHECK (((lecture_minutes_per_session >= 30) AND (lecture_minutes_per_session <= 240))),
     CONSTRAINT prospectus_lecture_sessions_per_week_check CHECK (((lecture_sessions_per_week >= 1) AND (lecture_sessions_per_week <= 5))),
     CONSTRAINT prospectus_year_level_check CHECK (((year_level >= 1) AND (year_level <= 6)))

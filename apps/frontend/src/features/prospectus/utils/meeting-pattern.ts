@@ -139,7 +139,7 @@ export function validateMeetingPattern(draft: MeetingPatternDraft): string[] {
     ) ||
     !isIntegerValue(draft.labSessionsPerWeek)
   ) {
-    errors.push('Lab sessions must be between 1 and 3.');
+    errors.push('Lab sessions must be between 1 and 4.');
   }
   if (
     !inRange(

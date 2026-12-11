@@ -842,7 +842,7 @@ async function seedProspectus(
         is_active: true,
         lecture_sessions_per_week: 1,
         lecture_minutes_per_session: Math.min(240, Math.max(30, d.lec * 60)),
-        lab_sessions_per_week: Math.min(3, Math.max(1, d.lab)),
+        lab_sessions_per_week: Math.min(4, Math.max(1, d.lab)),
         lab_minutes_per_session: 180,
       };
 

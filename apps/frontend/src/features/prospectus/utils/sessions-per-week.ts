@@ -10,7 +10,7 @@ export interface SessionsPerWeekPatch {
 
 export const SESSION_LIMITS = {
   lecture: { min: 1, max: 5 },
-  lab: { min: 1, max: 3 },
+  lab: { min: 1, max: 4 },
 } as const;
 
 function positiveCount(value: number | null | undefined): number {

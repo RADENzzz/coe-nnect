@@ -10,13 +10,18 @@ import {
   type MeetingPatternDraft,
 } from './meeting-pattern.ts';
 
-test('accepts 60/90/120/150/180 minute presets', () => {
+test('accepts 60/90/120/150/180 minute presets and up to 4 lab sessions', () => {
   for (const minutes of [60, 90, 120, 150, 180]) {
     assert.deepEqual(validateMeetingPattern({
       lectureSessionsPerWeek: 2, lectureMinutesPerSession: minutes,
-      labSessionsPerWeek: 1, labMinutesPerSession: 180,
+      labSessionsPerWeek: 4, labMinutesPerSession: 180,
     }), []);
   }
+  const overMax = validateMeetingPattern({
+    lectureSessionsPerWeek: 1, lectureMinutesPerSession: 60,
+    labSessionsPerWeek: 5, labMinutesPerSession: 180,
+  });
+  assert.match(overMax.join('\n'), /Lab sessions must be between 1 and 4\./);
 });
 
 test('formats duration labels with hours and exact minutes', () => {
@@ -46,7 +51,7 @@ test('rejects fractional session counts', () => {
     labMinutesPerSession: 180,
   });
   assert.match(errors.join('\n'), /Lecture sessions must be between 1 and 5\./);
-  assert.match(errors.join('\n'), /Lab sessions must be between 1 and 3\./);
+  assert.match(errors.join('\n'), /Lab sessions must be between 1 and 4\./);
 });
 
 test('exposes the shared duration presets', () => {
