@@ -24,7 +24,7 @@ The IDP deployment is a **desktop application that can work offline**. The integ
 | Faculty-request status outbox                    | CoE-NNECT → IDP desktop      | Implemented         |
 | Change-request ack outbox                        | CoE-NNECT → IDP desktop      | Implemented         |
 | Durable webhook idempotency                      | Local                        | Implemented         |
-| Faculty roster sync (Pattern A fallback)         | IDP → CoE-NNECT              | Implemented (fallback) |
+| Faculty roster sync (Pattern A fallback)         | IDP → CoE-NNECT              | Implemented (background poll + manual fallback) |
 | Qualification sync (Pattern A)                   | IDP → CoE-NNECT              | Implemented (embedded with endpoint fallback) |
 | Unavailability sync (Pattern A)                  | IDP → CoE-NNECT              | Implemented (fallback) |
 | Faculty change webhook                           | IDP → CoE-NNECT              | Implemented         |
@@ -244,10 +244,10 @@ Each published schedule entry includes `student_count`, the section's current to
 
 **Rules:**
 
-1. Dedupe on `payload.coe_nnect_version_id`.
+1. Key the latest state by `payload.coe_nnect_version_id`. A later approved publication refreshes the same item in place, so when the id appears again, replace the stored copy instead of assuming the first one is final.
 2. Persist `next_since`; it is inclusive, so the same item may be returned again. Re-reading is harmless; skipping is not.
 3. Keep polling while `items` is non-empty.
-4. Schedule items are frozen at publish time and never change.
+4. Schedule items keep one stable `coe_nnect_version_id` per term version while their entries track the current published rows.
 
 ### 4.3 Fetch subject catalog and department class references
 

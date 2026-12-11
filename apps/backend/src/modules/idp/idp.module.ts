@@ -13,6 +13,7 @@ import { Designation } from '../system-config/entities/designation.entity';
 import { Term } from '../terms/entities/term.entity';
 import { User } from '../users/entities/user.entity';
 import { RolesGuard } from '../../common/guards/roles.guard';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { SchedulingModule } from '../scheduling/scheduling.module';
 import { RoomsModule } from '../rooms/rooms.module';
 import { SystemConfigModule } from '../system-config/system-config.module';
@@ -71,6 +72,7 @@ import { IdpProcessedEvent } from './entities/idp-processed-event.entity';
     forwardRef(() => SchedulingModule),
     RoomsModule,
     SystemConfigModule,
+    NotificationsModule,
   ],
   controllers: [IdpController, IdpSyncController],
   providers: [
