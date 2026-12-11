@@ -52,6 +52,6 @@ test('builds a patch containing only the two editable fields', () => {
 test('shares the existing validation ranges', () => {
   assert.deepEqual(SESSION_LIMITS, {
     lecture: { min: 1, max: 5 },
-    lab: { min: 1, max: 3 },
+    lab: { min: 1, max: 4 },
   });
 });
