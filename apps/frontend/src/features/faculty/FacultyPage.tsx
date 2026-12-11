@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../../store/auth.store';
+import { useNotificationSocket } from '../../hooks/use-notification-socket';
 import {
   fetchFaculty,
   toggleFacultyActive,
@@ -21,7 +22,6 @@ import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import ResponsiveTable, { type Column } from '../../components/ui/ResponsiveTable';
 import type { RowAction } from '../../components/ui/RowActionMenu';
 import StatusBadge, { ActiveBadge } from '../../components/ui/StatusBadge';
-import QualificationsModal from './components/QualificationsModal';
 import PreferencesModal from './components/PreferencesModal';
 import UnavailabilityModal from './components/UnavailabilityModal';
 import FacultyDetailPanel from './components/FacultyDetailPanel';
@@ -40,6 +40,7 @@ export default function FacultyPage() {
   const qc = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const profile = useAuthStore((s) => s.profile);
+  const { subscribe } = useNotificationSocket();
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Form modal state — the modal owns the form
@@ -53,8 +54,6 @@ export default function FacultyPage() {
   const [prefsFaculty, setPrefsFaculty] = useState<FacultyRecord | null>(null);
   const [unavailOpen, setUnavailOpen] = useState(false);
   const [unavailFaculty, setUnavailFaculty] = useState<FacultyRecord | null>(null);
-  const [qualOpen, setQualOpen] = useState(false);
-  const [qualFaculty, setQualFaculty] = useState<FacultyRecord | null>(null);
 
   // Filters
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') ?? '');
@@ -134,6 +133,17 @@ export default function FacultyPage() {
     for (const row of statusSummary) m.set(row.facultyId, row);
     return m;
   }, [statusSummary]);
+
+  // The backend pulls IDP every minute and broadcasts after an inbound
+  // snapshot or webhook. Refresh the roster without making the user click.
+  useEffect(
+    () =>
+      subscribe('faculty:changed', () => {
+        qc.invalidateQueries({ queryKey: ['faculty'] });
+        qc.invalidateQueries({ queryKey: ['faculty-status-summary'] });
+      }),
+    [qc, subscribe],
+  );
 
   // Deep-link receiver: /faculty?faculty=<id> opens that instructor's panel.
   const lastFacultyParam = useRef<string | null>(null);
@@ -232,9 +242,7 @@ export default function FacultyPage() {
       }
       const status = statusByFacultyId.get(f.facultyId);
       const hasAllRecords =
-        !!status?.hasQualifications &&
-        !!status?.hasPreferences &&
-        !!status?.hasUnavailability;
+        !!status?.hasPreferences && !!status?.hasUnavailability;
       if (quickFilter === 'active' && f.isActive === false) return false;
       if (quickFilter === 'inactive' && f.isActive !== false) return false;
       if (quickFilter === 'missingRecords') {
@@ -270,19 +278,12 @@ export default function FacultyPage() {
 
   const stats = useMemo(() => {
     const active = scopedFaculty.filter((f) => f.isActive).length;
-    const withQuals = scopedFaculty.filter(
-      (f) => statusByFacultyId.get(f.facultyId)?.hasQualifications,
-    ).length;
-    const missingQuals = scopedFaculty.filter(
-      (f) =>
-        f.isActive && !statusByFacultyId.get(f.facultyId)?.hasQualifications,
-    ).length;
     const missingRecords = scopedFaculty.filter((f) => {
       if (!f.isActive) return false;
       const s = statusByFacultyId.get(f.facultyId);
-      return !s?.hasQualifications || !s?.hasPreferences || !s?.hasUnavailability;
+      return !s?.hasPreferences || !s?.hasUnavailability;
     }).length;
-    return { total: scopedFaculty.length, active, withQuals, missingQuals, missingRecords };
+    return { total: scopedFaculty.length, active, missingRecords };
   }, [scopedFaculty, statusByFacultyId]);
 
   const clearAllFilters = () => {
@@ -412,9 +413,6 @@ export default function FacultyPage() {
       ];
       if (summary.skipped) parts.push(`${summary.skipped} skipped`);
       if (summary.failed) parts.push(`${summary.failed} failed`);
-      if (summary.qualificationsAdded) {
-        parts.push(`${summary.qualificationsAdded} qualification(s) added`);
-      }
       if (summary.unavailabilitySynced) {
         parts.push(`${summary.unavailabilitySynced} unavailability row(s)`);
       }
@@ -485,11 +483,6 @@ export default function FacultyPage() {
   const initials = (f: FacultyRecord) =>
     `${f.firstName[0] ?? ''}${f.lastName[0] ?? ''}`.toUpperCase();
 
-  const openQuals = (f: FacultyRecord) => {
-    setQualFaculty(f);
-    setQualOpen(true);
-  };
-
   const openPrefs = (f: FacultyRecord) => {
     setPrefsFaculty(f);
     setPrefsOpen(true);
@@ -508,8 +501,6 @@ export default function FacultyPage() {
       cardVariant: 'title',
       cellClassName: 'text-on-surface font-medium',
       render: (f) => {
-        const status = statusByFacultyId.get(f.facultyId);
-        const missing = !status?.hasQualifications && f.isActive;
         return (
           <div className="flex items-center gap-2.5">
             <span className="w-8 h-8 rounded-full bg-primary/10 text-primary text-[11px] font-bold flex items-center justify-center shrink-0">
@@ -520,14 +511,6 @@ export default function FacultyPage() {
                 <span className="truncate">
                   {f.lastName}, {f.firstName}
                 </span>
-                {missing && (
-                  <span
-                    className="inline-flex items-center text-amber-500"
-                    title="No qualifications on file — rule F-5 not enforced"
-                  >
-                    <Icon name="warning" size={12} />
-                  </span>
-                )}
               </div>
               {f.email && (
                 <div className="text-[10px] text-slate-400 truncate flex items-center gap-1 mt-0.5">
@@ -558,18 +541,17 @@ export default function FacultyPage() {
       render: (f) => {
         const s = statusByFacultyId.get(f.facultyId);
         const configured = [
-          !!s?.hasQualifications,
           !!s?.hasPreferences,
           !!s?.hasUnavailability,
         ].filter(Boolean).length;
-        const isComplete = configured === 3;
+        const isComplete = configured === 2;
         return (
           <div
             className="flex items-center gap-1.5"
-            title={`${configured} of 3 record types configured`}
+            title={`${configured} of 2 record types configured`}
           >
             <div className="flex items-center gap-0.5">
-              {[0, 1, 2].map((i) => (
+              {[0, 1].map((i) => (
                 <span
                   key={i}
                   className={`w-1.5 h-1.5 rounded-full ${
@@ -583,7 +565,7 @@ export default function FacultyPage() {
                 isComplete ? 'text-emerald-700' : 'text-amber-600'
               }`}
             >
-              {configured}/3
+              {configured}/2
             </span>
           </div>
         );
@@ -682,7 +664,7 @@ export default function FacultyPage() {
         <div>
           <h1 className="text-2xl font-bold text-on-surface">Faculty</h1>
           <p className="text-on-surface-variant text-sm mt-1">
-            Manage faculty records, qualifications, preferences, and unavailability
+            Manage faculty records, preferences, and unavailability
             {isDH && myDeptId ? ' in your department' : ''}.
           </p>
         </div>
@@ -695,7 +677,7 @@ export default function FacultyPage() {
             }}
             disabled={idpSyncMutation.isPending}
             className="flex items-center gap-2 px-4 py-2.5 rounded-lg border border-surface-variant bg-surface-container-lowest text-on-surface text-sm font-semibold hover:bg-surface-container-low transition shadow-sm disabled:opacity-60 disabled:cursor-not-allowed"
-            title="Pull the latest faculty roster, qualifications, and unavailability from IDP"
+            title="Pull the latest faculty roster from IDP"
           >
             <Icon
               name="sync"
@@ -898,8 +880,8 @@ export default function FacultyPage() {
           <Icon name="info" size={16} className="mt-0.5 shrink-0" />
           <span>
             Faculty management is disabled in System Settings for your role.
-            You can still view qualifications, preferences, and unavailability,
-            but editing is disabled.
+            You can still view preferences and unavailability, but editing is
+            disabled.
           </span>
         </div>
       )}
@@ -962,10 +944,8 @@ export default function FacultyPage() {
             ? (() => {
                 const s = statusByFacultyId.get(detailFaculty.facultyId);
                 return {
-                  hasQualifications: !!s?.hasQualifications,
                   hasPreferences: !!s?.hasPreferences,
                   hasUnavailability: !!s?.hasUnavailability,
-                  qualificationCount: s?.qualificationCount ?? 0,
                   preferenceCount: s?.preferenceCount ?? 0,
                   unavailabilityCount: s?.unavailabilityCount ?? 0,
                 };
@@ -984,7 +964,6 @@ export default function FacultyPage() {
         onEdit={() => {
           if (detailFaculty) openEdit(detailFaculty);
         }}
-        onOpenQualifications={() => detailFaculty && openQuals(detailFaculty)}
         onOpenPreferences={() => detailFaculty && openPrefs(detailFaculty)}
         onOpenUnavailability={() =>
           detailFaculty && openUnavail(detailFaculty)
@@ -1023,7 +1002,7 @@ export default function FacultyPage() {
         open={!!deleteTarget}
         onClose={() => setDeleteTarget(null)}
         title="Delete faculty?"
-        description={`Delete ${deleteTarget?.lastName}, ${deleteTarget?.firstName}, which also removes their qualifications, preferences, and unavailability blocks and cannot be undone?`}
+        description={`Delete ${deleteTarget?.lastName}, ${deleteTarget?.firstName}, which also removes their preferences and unavailability blocks and cannot be undone?`}
         confirmLabel="Delete faculty"
         tone="danger"
         busy={deleteMutation.isPending}
@@ -1035,16 +1014,6 @@ export default function FacultyPage() {
       />
 
       {/* ── Nested modals ── */}
-      <QualificationsModal
-        open={qualOpen}
-        onClose={() => {
-          setQualOpen(false);
-          setQualFaculty(null);
-        }}
-        faculty={qualFaculty}
-        readOnly={!canManage || (!!qualFaculty && isForeign(qualFaculty))}
-      />
-
       <PreferencesModal
         open={prefsOpen}
         onClose={() => {

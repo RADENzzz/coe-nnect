@@ -37,7 +37,7 @@ All application routes except the public landing page, login, maintenance page, 
 | `/subjects` | Department head | Subject catalog, including regular, minor, and elective tabs. |
 | `/programs` | Department head | Program management. |
 | `/prospectus` | Department head | Curriculum/prospectus entries. |
-| `/faculty` | Department head | Faculty directory, qualifications, preferences, unavailability, and IDP refresh. |
+| `/faculty` | Department head | Faculty directory, preferences, unavailability, and IDP refresh. Qualifications are not shown on this page. |
 | `/rooms` | Department head | Room inventory and preferences. |
 | `/reports`, `/reports/workload`, `/reports/approvals`, `/reports/rooms` | Department head | Reports hub and individual reports. |
 | `/import`, `/import/:id` | Department head | Prospectus PDF list and desktop-only region editor. |
