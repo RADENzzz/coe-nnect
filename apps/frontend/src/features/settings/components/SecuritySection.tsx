@@ -4,15 +4,18 @@ import { useMutation } from '@tanstack/react-query';
 import { changeOwnPassword } from '../../../api/users.api';
 import Icon from '../../../components/ui/Icon';
 import { useFeedback } from '../../../components/ui/FeedbackToast';
+import { useAuthProviders } from '../../../hooks/use-auth-providers';
 import { extractApiError } from '../../../lib/api-error';
 import { useAuthStore } from '../../../store/auth.store';
+import { isPlanoManagedPassword } from '../plano-password';
 
 const PASSWORD_REGEX =
   /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
 
 export default function SecuritySection() {
   const feedback = useFeedback();
-  const authProvider = useAuthStore((s) => s.profile?.authProvider);
+  const profile = useAuthStore((s) => s.profile);
+  const { data: providers } = useAuthProviders();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -71,7 +74,12 @@ export default function SecuritySection() {
     mutation.mutate({ currentPassword, newPassword });
   };
 
-  if (authProvider === 'plano') {
+  const planoManaged = isPlanoManagedPassword(
+    profile,
+    providers?.departmentHead,
+  );
+
+  if (planoManaged) {
     return (
       <section className="rounded-xl border border-slate-200 bg-white p-6 space-y-3">
         <div>

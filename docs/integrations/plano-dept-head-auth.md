@@ -65,12 +65,55 @@ logs, or forwards them.
   a short local cooldown after a 429 so one burst does not hammer Plano.
 - A valid Plano login still requires an existing active local
   `department_head` account. There is no auto-provisioning.
+- A Plano `department_code` change is not applied automatically. The head
+  keeps the local `dept_id` until an administrator edits the account.
 - A Plano demotion takes effect at the next sign-in. An already-issued
   Supabase session is not revoked when Plano marks the account inactive;
   revoking it uses the existing local deactivation path.
 - The hidden developer password reset remains a break-glass tool, but it does
   not restore Plano sign-in: a head marked `plano` is still verified by Plano,
   and the bridge is reset on the next successful Plano login.
+
+## Release order
+
+CI validates migrations against a clean database; it does not apply them to
+the hosted Supabase project. The frontend reads `auth_provider` on every
+profile fetch, so the column must exist before either app is deployed.
+
+1. Apply `supabase/migrations/20261208000000_plano_dept_head_auth.sql` to the
+   target Supabase project.
+2. Deploy the backend, then the frontend.
+3. Configure `PLANO_AUTH_BASE_URL`, `PLANO_AUTH_BRIDGE_SECRET`, and
+   `PLANO_AUTH_TIMEOUT_MS`; leave `PLANO_AUTH_ENABLED=false` until the
+   migration and both deploys are live.
+4. Set `PLANO_AUTH_ENABLED=true`.
+5. Cut Department Heads over with the cutover script, or let each head switch
+   on their first Plano login.
+
+## Cutover script
+
+`apps/backend/src/database/seeds/plano-cutover.ts` marks every active
+Department Head as `plano` and replaces their Supabase password with the
+bridge. It is a dry run unless `--apply` is passed.
+
+```bash
+# Dry run: reads only. Requires DATABASE_URL.
+pnpm --filter @coe-nnect/backend plano:cutover
+
+# Apply: also requires PLANO_AUTH_ENABLED=true, PLANO_AUTH_BASE_URL,
+# SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, and PLANO_AUTH_BRIDGE_SECRET.
+pnpm --filter @coe-nnect/backend plano:cutover -- --apply
+```
+
+Run it from the repository root; the backend workspace loads the same `.env`
+as the API. Per account, the Supabase bridge password is written first and
+the `auth_provider` row is flipped second. If the row update fails after the
+password change, the account still says `local` but the old local password no
+longer works: re-run `--apply` (the script is idempotent) or roll the row back
+and use password recovery.
+
+The script is optional. A local head is cut over on their first Plano login;
+the script closes local sign-in for every head at once.
 
 ## Rollback
 

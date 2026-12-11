@@ -387,6 +387,7 @@ export class UsersService {
     }
 
     const wasPlano = user.authProvider === 'plano';
+    const wasDepartmentHead = user.role === 'department_head';
 
     if (dto.username !== undefined) user.username = dto.username;
     if (dto.role !== undefined) user.role = dto.role as any;
@@ -402,10 +403,12 @@ export class UsersService {
         // bridge from working and lets recovery restore access normally.
         providerPassword = randomBytes(32).toString('base64url');
       }
-    } else if (this.planoAuth.isReady) {
+    } else if (this.planoAuth.isReady && !wasDepartmentHead) {
+      // Promote only when the role actually changes. Editing an existing
+      // local head's profile must not retire their local password; lazy
+      // cutover happens on the first Plano login or via the cutover script.
       user.authProvider = 'plano';
       if (!wasPlano) {
-        // Promotion: close the local-password window immediately.
         const bridge = this.planoAuth.bridgePasswordFor(userId);
         if (bridge) providerPassword = bridge;
       }
