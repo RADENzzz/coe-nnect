@@ -23,10 +23,12 @@ const MAX_LIMIT = 200;
 /**
  * Durable outbox for the offline-capable IDP desktop client (contract 6.3).
  *
- * Schedule items are append-only and frozen at publish time. Faculty-request
- * status items are keyed by `coe_nnect_request_id` and refreshed in place, so
- * a poller sees the current status rather than every historical transition.
- * Change-request acks are keyed by `idp_request_id` and written once.
+ * Schedule items are keyed by `coe_nnect_version_id` and refreshed in place,
+ * so each approved publication reaches a poller even before a newer version
+ * exists. Faculty-request status items are keyed by `coe_nnect_request_id`
+ * and refreshed in place, so a poller sees the current status rather than
+ * every historical transition. Change-request acks are keyed by
+ * `idp_request_id` and written once.
  */
 @Injectable()
 export class IdpOutboxService {
@@ -91,6 +93,15 @@ export class IdpOutboxService {
     }
   }
 
+  /**
+   * Queue (or refresh) the published schedule for a version.
+   *
+   * The contract keys schedules on `coe_nnect_version_id`. Refreshing the
+   * existing row in place keeps one item per version while letting later
+   * approved publications update the entries the IDP poller receives. The
+   * cursor moves with the payload so a client that already polled the version
+   * sees it again instead of skipping the change.
+   */
   async enqueueSchedule(
     payload: IdpPublishedSchedulePayload,
   ): Promise<IdpOutboxItem> {
@@ -101,6 +112,20 @@ export class IdpOutboxService {
         { field: 'coe_nnect_version_id' },
       );
     }
+
+    const existing = await this.findSchedule(key);
+    if (existing) {
+      const refreshedAt = new Date();
+      const storedPayload = payload as unknown as Record<string, any>;
+      await this.outboxRepo.update(
+        { kind: IDP_OUTBOX_SCHEDULE_KIND, idempotencyKey: key },
+        { payload: storedPayload, createdAt: refreshedAt },
+      );
+      existing.payload = storedPayload;
+      existing.createdAt = refreshedAt;
+      return existing;
+    }
+
     return this.enqueue(
       IDP_OUTBOX_SCHEDULE_KIND,
       key,

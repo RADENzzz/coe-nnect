@@ -55,15 +55,22 @@ describe('IdpOutboxService', () => {
     expect(repo.rows).toHaveLength(1);
   });
 
-  it('returns the existing row when the same version is queued twice', async () => {
+  it('refreshes the existing row when the same version is queued again', async () => {
     const first = await service.enqueueSchedule(payload());
+    const originalCursor = new Date('2026-11-11T00:00:00.000Z');
+    first.createdAt = originalCursor;
+
     const second = await service.enqueueSchedule(
       payload({ published_at: '2026-11-12T00:00:00.000Z' }),
     );
 
     expect(second.outboxId).toBe(first.outboxId);
-    expect(second.payload.published_at).toBe('2026-11-11T00:00:00.000Z');
+    expect(second.payload.published_at).toBe('2026-11-12T00:00:00.000Z');
     expect(repo.rows).toHaveLength(1);
+    expect((repo.rows[0].payload as any).published_at).toBe(
+      '2026-11-12T00:00:00.000Z',
+    );
+    expect(second.createdAt.getTime()).toBeGreaterThan(originalCursor.getTime());
     expect(repo.save).toHaveBeenCalledTimes(1);
   });
 

@@ -190,7 +190,8 @@ and notes is idempotent (`duplicate: true`); a different decision returns
 - `since` is inclusive; clients dedupe on `idempotency_key`.
 - `next_since` may repeat the last item's timestamp. Re-reading one item is
   harmless; skipping a same-timestamp row is not.
-- Schedule items stay append-only and frozen. Faculty-request items refresh in
+- Schedule items refresh in place per `coe_nnect_version_id`, so a later
+  approved publication reaches the poller. Faculty-request items refresh in
   place. Ack items are written once per request.
 
 ---

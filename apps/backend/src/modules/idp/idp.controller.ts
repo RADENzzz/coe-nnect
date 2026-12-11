@@ -351,9 +351,9 @@ export class IdpSyncController {
    * Milestone 2 — term-wide push to `POST {IDP_BASE}/schedules/published`.
    *
    * A delivery failure is reported in the body, not thrown: the local
-   * publish already happened and must not be presented as failed. The
-   * version row survives, so a replay reuses the same
-   * `coe_nnect_version_id` and IDP deduplicates it.
+   * publish already happened and must not be presented as failed. A replay
+   * refreshes the outbox item for the same `coe_nnect_version_id`, so IDP
+   * keeps one stable identity while receiving the latest published rows.
    */
   @Post('schedules/publish')
   @Roles('college_dean', 'college_secretary', 'administrator')

@@ -32,8 +32,9 @@ import type {
  *
  * The push is intentionally not transactional with the local publish. A
  * rejected or unreachable IDP must not roll back a schedule the college has
- * already committed to. The version row survives, so the push can be replayed
- * with the same `coe_nnect_version_id` and IDP can deduplicate it.
+ * already committed to. Each approved publication refreshes the outbox item
+ * for the term's current version, so a replay and a later publication share
+ * one stable `coe_nnect_version_id` while the payload tracks the live rows.
  */
 @Injectable()
 export class IdpSchedulePublisherService {
@@ -215,15 +216,12 @@ export class IdpSchedulePublisherService {
     const term = await this.resolveTerm(termCode);
     const version = await this.resolveVersion(String(term.termId), term);
 
-    // Reuse the frozen payload for this version. This keeps
-    // `coe_nnect_version_id` idempotent even if live schedule rows changed
-    // after the first publish.
-    const existing = await this.outbox.findSchedule(String(version.versionId));
-    const queued =
-      existing ??
-      (await this.outbox.enqueueSchedule(
-        await this.buildPayloadFor(term, version),
-      ));
+    // Rebuild from live rows and refresh the outbox item in place. Reusing
+    // the version id keeps the contract identity stable, but the payload
+    // must not stay frozen at the first approval or later published entries
+    // would never reach IDP.
+    const payload = await this.buildPayloadFor(term, version);
+    const queued = await this.outbox.enqueueSchedule(payload);
 
     return this.deliverQueued(queued);
   }
