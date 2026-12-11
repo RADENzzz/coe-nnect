@@ -585,4 +585,32 @@ describe('IdpSyncService — Milestone 1', () => {
       expect.objectContaining({ source: 'pull', created: 1 }),
     );
   });
+
+  it('applies embedded qualifications in the background pull', async () => {
+    client.listFaculty.mockResolvedValue([
+      rosterRecord({
+        qualifications: [
+          { subject_code: 'CPE 111', subject_name: 'Programming I' },
+        ],
+      }),
+    ]);
+
+    await service.syncFacultyInBackground();
+
+    expect(client.listQualifications).not.toHaveBeenCalled();
+    expect(qualRepo.rows).toHaveLength(1);
+    expect(qualRepo.rows[0]).toMatchObject({
+      facultyId: '1',
+      subjectId: '10',
+      sourceSystem: 'IDP',
+    });
+    expect(gateway.broadcast).toHaveBeenCalledWith(
+      'faculty:changed',
+      expect.objectContaining({
+        source: 'pull',
+        created: 1,
+        qualificationsAdded: 1,
+      }),
+    );
+  });
 });

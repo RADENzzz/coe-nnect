@@ -180,6 +180,12 @@ export class IdpSyncService {
     departmentCode?: string;
     termCode?: string;
     includeQualifications?: boolean;
+    /**
+     * When false, a record without an embedded qualifications array is left
+     * alone instead of triggering the per-faculty qualification endpoint.
+     * The background poll uses this to stay within one roster request.
+     */
+    includeQualificationFallback?: boolean;
     includeUnavailability?: boolean;
     updatedSince?: string;
   }): Promise<IdpFacultySyncSummary> {
@@ -234,20 +240,36 @@ export class IdpSyncService {
     // every eligible faculty; a failure in one faculty must not abort the
     // roster. Unavailability (5.3) remains a per-faculty IDP call.
     const withQualifications = options.includeQualifications !== false;
+    const allowQualificationFallback =
+      options.includeQualificationFallback !== false;
     if (withQualifications) {
-      const subjectMap = await this.loadSubjectMap();
+      // Load the subject map only when a record actually has qualifications
+      // to apply. The background poll runs every minute, so an all-clear
+      // roster should not cost an extra subject-catalog query.
+      let subjectMap: Map<string, string> | null = null;
+      const getSubjectMap = async (): Promise<Map<string, string>> => {
+        subjectMap ??= await this.loadSubjectMap();
+        return subjectMap;
+      };
+
       for (const { faculty, record } of eligible) {
         const embeddedRows = Array.isArray(record.qualifications)
           ? record.qualifications
           : null;
-        summary.qualificationsAdded += embeddedRows
-          ? await this.applyQualificationRows(
-              faculty,
-              embeddedRows,
-              subjectMap,
-              summary,
-            )
-          : await this.syncQualifications(faculty, subjectMap, summary);
+        if (embeddedRows?.length) {
+          summary.qualificationsAdded += await this.applyQualificationRows(
+            faculty,
+            embeddedRows,
+            await getSubjectMap(),
+            summary,
+          );
+        } else if (!embeddedRows && allowQualificationFallback) {
+          summary.qualificationsAdded += await this.syncQualifications(
+            faculty,
+            await getSubjectMap(),
+            summary,
+          );
+        }
       }
     }
 
@@ -276,9 +298,10 @@ export class IdpSyncService {
   /**
    * Keep the local roster close to IDP without a user pressing Refresh.
    *
-   * The pull is incremental (the client sends `updated_since`) and roster
-   * only: qualifications and term unavailability stay manual so the cron
-   * cannot turn into a per-faculty API fan-out every minute. Inbound IDP
+   * The pull is incremental (the client sends `updated_since`) and applies
+   * embedded qualifications from the roster response. The per-faculty
+   * qualification endpoint is not called, so the cron cannot turn into an API
+   * fan-out every minute; term unavailability also stays manual. Inbound IDP
    * snapshots and webhooks still apply immediately and notify separately.
    */
   @Cron(CronExpression.EVERY_MINUTE)
@@ -288,7 +311,10 @@ export class IdpSyncService {
 
     this.facultySyncInFlight = true;
     try {
-      await this.syncFaculty({ includeQualifications: false });
+      await this.syncFaculty({
+        includeQualifications: true,
+        includeQualificationFallback: false,
+      });
     } catch (err) {
       this.logger.warn(
         `Background IDP faculty sync failed: ${(err as Error).message}`,

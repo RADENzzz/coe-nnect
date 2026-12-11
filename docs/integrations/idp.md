@@ -24,7 +24,7 @@ The IDP deployment is a **desktop application that can work offline**. The integ
 | Faculty-request status outbox                    | CoE-NNECT → IDP desktop      | Implemented         |
 | Change-request ack outbox                        | CoE-NNECT → IDP desktop      | Implemented         |
 | Durable webhook idempotency                      | Local                        | Implemented         |
-| Faculty roster sync (Pattern A fallback)         | IDP → CoE-NNECT              | Implemented (background poll + manual fallback) |
+| Faculty roster sync (Pattern A fallback)         | IDP → CoE-NNECT              | Implemented (automatic poll with embedded qualifications; manual fallback) |
 | Qualification sync (Pattern A)                   | IDP → CoE-NNECT              | Implemented (embedded with endpoint fallback) |
 | Unavailability sync (Pattern A)                  | IDP → CoE-NNECT              | Implemented (fallback) |
 | Faculty change webhook                           | IDP → CoE-NNECT              | Implemented         |
@@ -99,7 +99,7 @@ flowchart LR
 2. Bearer API key for CoE-NNECT outbound calls.
 3. Confirmation that these paths exist (or the agreed alternatives):
    - `GET /faculty?department_code=&updated_since=`
-   - A faculty record may include `qualifications[]`; when it does, CoE-NNECT skips the per-faculty qualification call.
+   - A faculty record may include `qualifications[]`; when it does, CoE-NNECT applies it directly, including in the background poll, and skips the per-faculty qualification call. The manual refresh keeps that call as a fallback when the array is absent.
    - `GET /faculty/{key}/qualifications`
    - `GET /faculty/{key}/unavailability?term_code=`
    - `POST /schedules/published`
