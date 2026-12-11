@@ -14,10 +14,8 @@ const CLASS_TONE: Record<FacultyClass, 'info' | 'warning' | 'purple' | 'neutral'
 };
 
 interface StatusInfo {
-  hasQualifications: boolean;
   hasPreferences: boolean;
   hasUnavailability: boolean;
-  qualificationCount?: number;
   preferenceCount?: number;
   unavailabilityCount?: number;
 }
@@ -33,7 +31,6 @@ interface Props {
   isForeign?: boolean;
   canManage?: boolean;
   onEdit: () => void;
-  onOpenQualifications: () => void;
   onOpenPreferences: () => void;
   onOpenUnavailability: () => void;
   onToggleActive: () => void;
@@ -54,7 +51,6 @@ export default function FacultyDetailPanel({
   isForeign = false,
   canManage = true,
   onEdit,
-  onOpenQualifications,
   onOpenPreferences,
   onOpenUnavailability,
   onToggleActive,
@@ -106,7 +102,6 @@ export default function FacultyDetailPanel({
     `${faculty.firstName[0] ?? ''}${faculty.lastName[0] ?? ''}`.toUpperCase();
 
   const configuredCount = [
-    !!status?.hasQualifications,
     !!status?.hasPreferences,
     !!status?.hasUnavailability,
   ].filter(Boolean).length;
@@ -225,7 +220,6 @@ export default function FacultyDetailPanel({
               configuredCount={configuredCount}
               isForeign={isForeign}
               canManage={canManage}
-              onOpenQualifications={onOpenQualifications}
               onOpenPreferences={onOpenPreferences}
               onOpenUnavailability={onOpenUnavailability}
             />
@@ -383,7 +377,6 @@ function RecordsTab({
   configuredCount,
   isForeign,
   canManage,
-  onOpenQualifications,
   onOpenPreferences,
   onOpenUnavailability,
 }: {
@@ -391,12 +384,11 @@ function RecordsTab({
   configuredCount: number;
   isForeign: boolean;
   canManage: boolean;
-  onOpenQualifications: () => void;
   onOpenPreferences: () => void;
   onOpenUnavailability: () => void;
 }) {
   const readOnly = !canManage || isForeign;
-  const TOTAL = 3;
+  const TOTAL = 2;
   const complete = configuredCount === TOTAL;
 
   const radius = 16;
@@ -453,23 +445,12 @@ function RecordsTab({
           </p>
           <p className="text-[11px] text-on-surface-variant mt-0.5">
             Feeds scheduling rules{' '}
-            <strong className="font-semibold text-on-surface">F-5</strong>,{' '}
-            <strong className="font-semibold text-on-surface">F-7</strong>, and{' '}
+            <strong className="font-semibold text-on-surface">F-7</strong> and{' '}
             <strong className="font-semibold text-on-surface">H-14</strong>.
           </p>
         </div>
       </div>
 
-      <RecordCard
-        label="Qualifications"
-        description="Subjects this faculty is qualified to teach (rule F-5)."
-        icon="school"
-        count={status?.qualificationCount ?? 0}
-        present={!!status?.hasQualifications}
-        tone="emerald"
-        onClick={onOpenQualifications}
-        actionLabel={readOnly ? 'View' : 'Manage'}
-      />
       <RecordCard
         label="Preferences"
         description="Soft preferred teaching windows (rule F-7)."

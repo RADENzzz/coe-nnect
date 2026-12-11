@@ -184,11 +184,12 @@ describe('IdpSchedulePublisherService — Pattern C outbox', () => {
     expect(client.pushPublishedSchedule).not.toHaveBeenCalled();
   });
 
-  it('reuses the frozen payload when the same version is published again', async () => {
+  it('refreshes the outbox payload when the same version is published again', async () => {
     const first = await service.publishTerm(termCode);
 
-    // The live schedule changes after the first publish; the outbox item must
-    // still be exactly what the Dean published.
+    // A later approval adds a published row before a new schedule version
+    // exists. The outbox item keeps its version identity but must carry the
+    // new row, otherwise IDP never sees the change.
     scheduleRepo.rows.push(
       scheduleRow({ scheduleId: '2', subject: { subjectCode: 'CPE 112' } }),
     );
@@ -196,13 +197,13 @@ describe('IdpSchedulePublisherService — Pattern C outbox', () => {
     const second = await service.publishTerm(termCode);
 
     expect(second.outboxId).toBe(first.outboxId);
-    expect(second.entryCount).toBe(1);
+    expect(second.entryCount).toBe(2);
     expect(outboxRepo.rows).toHaveLength(1);
     expect(
       (outboxRepo.rows[0].payload as any).entries.map(
         (entry: any) => entry.coe_nnect_schedule_id,
       ),
-    ).toEqual(['1']);
+    ).toEqual(['1', '2']);
   });
 
   it('pushes over Pattern A when configured and keeps the queued copy', async () => {

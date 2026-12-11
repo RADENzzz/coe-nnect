@@ -14,6 +14,7 @@ import { FacultyQualification } from '../faculty/entities/faculty-qualification.
 import { FacultyUnavailability } from '../faculty/entities/faculty-unavailability.entity';
 import { Subject } from '../subjects/entities/subject.entity';
 import { Term } from '../terms/entities/term.entity';
+import { NotificationsGateway } from '../notifications/notifications.gateway';
 import { IdpProcessedEvent } from './entities/idp-processed-event.entity';
 import { IdpClientService, IdpUpstreamError } from './idp-client.service';
 import { IdpError, idpErrors } from './idp.errors';
@@ -68,6 +69,7 @@ type AppliedFaculty = {
 @Injectable()
 export class IdpSyncService {
   private readonly logger = new Logger(IdpSyncService.name);
+  private facultySyncInFlight = false;
 
   constructor(
     @InjectRepository(Faculty)
@@ -85,6 +87,7 @@ export class IdpSyncService {
     @InjectRepository(IdpProcessedEvent)
     private readonly processedEventRepo: Repository<IdpProcessedEvent>,
     private readonly client: IdpClientService,
+    private readonly gateway: NotificationsGateway,
   ) {}
 
   // ────────────────────────────────────────────────────────────
@@ -266,7 +269,33 @@ export class IdpSyncService {
         `skipped=${summary.skipped} failed=${summary.failed}`,
     );
 
+    this.notifyFacultyChanged('pull', summary);
     return summary;
+  }
+
+  /**
+   * Keep the local roster close to IDP without a user pressing Refresh.
+   *
+   * The pull is incremental (the client sends `updated_since`) and roster
+   * only: qualifications and term unavailability stay manual so the cron
+   * cannot turn into a per-faculty API fan-out every minute. Inbound IDP
+   * snapshots and webhooks still apply immediately and notify separately.
+   */
+  @Cron(CronExpression.EVERY_MINUTE)
+  async syncFacultyInBackground(): Promise<void> {
+    if (!this.client.enabled || !this.client.baseUrl) return;
+    if (this.facultySyncInFlight) return;
+
+    this.facultySyncInFlight = true;
+    try {
+      await this.syncFaculty({ includeQualifications: false });
+    } catch (err) {
+      this.logger.warn(
+        `Background IDP faculty sync failed: ${(err as Error).message}`,
+      );
+    } finally {
+      this.facultySyncInFlight = false;
+    }
   }
 
   /**
@@ -306,6 +335,7 @@ export class IdpSyncService {
         (requestId ? ` [request ${requestId}]` : ''),
     );
 
+    this.notifyFacultyChanged('inbox', summary);
     return summary;
   }
 
@@ -692,11 +722,52 @@ export class IdpSyncService {
         (requestId ? ` [request ${requestId}]` : ''),
     );
 
+    this.notifyFacultyChanged('webhook', { updated: 1 });
     return {
       event_id: eventId,
       status: 'applied',
       faculty_id: faculty.facultyId,
     };
+  }
+
+  /**
+   * Tell every open client that the shared roster changed. Failures are
+   * non-fatal: the sync is already durable and the next page load will see it.
+   */
+  private notifyFacultyChanged(
+    source: 'pull' | 'inbox' | 'webhook',
+    summary: {
+      created?: number;
+      updated?: number;
+      qualificationsAdded?: number;
+      unavailabilitySynced?: number;
+    },
+  ): void {
+    const created = summary.created ?? 0;
+    const updated = summary.updated ?? 0;
+    const qualificationsAdded = summary.qualificationsAdded ?? 0;
+    const unavailabilitySynced = summary.unavailabilitySynced ?? 0;
+    if (
+      created + updated + qualificationsAdded + unavailabilitySynced ===
+      0
+    ) {
+      return;
+    }
+
+    try {
+      this.gateway.broadcast('faculty:changed', {
+        source,
+        created,
+        updated,
+        qualificationsAdded,
+        unavailabilitySynced,
+        at: new Date().toISOString(),
+      });
+    } catch (err) {
+      this.logger.warn(
+        `Faculty change broadcast failed: ${(err as Error).message}`,
+      );
+    }
   }
 
   private async applyChangeEvent(

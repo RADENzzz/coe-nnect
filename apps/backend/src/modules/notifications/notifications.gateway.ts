@@ -155,4 +155,15 @@ export class NotificationsGateway
     if (!this.server) return;
     this.server.to(`user:${userId}`).emit('unread_count', { count });
   }
+
+  /**
+   * Broadcast a data-change event to every authenticated socket.
+   *
+   * Used for shared reference data such as the faculty roster, where every
+   * client that can see the data should refresh regardless of role.
+   */
+  broadcast(event: string, payload: unknown): void {
+    if (!this.server) return;
+    this.server.emit(event, payload);
+  }
 }

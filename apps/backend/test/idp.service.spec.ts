@@ -49,6 +49,7 @@ describe('IdpSyncService — Milestone 1', () => {
   let termRepo: ReturnType<typeof createFakeRepository>;
   let processedEventRepo: ReturnType<typeof createFakeRepository>;
   let client: any;
+  let gateway: { broadcast: jest.Mock };
 
   beforeEach(() => {
     facultyRepo = createFakeRepository([], { idKey: 'facultyId' });
@@ -86,6 +87,7 @@ describe('IdpSyncService — Milestone 1', () => {
       listQualifications: jest.fn(async () => []),
       listUnavailability: jest.fn(async () => []),
     };
+    gateway = { broadcast: jest.fn() };
 
     service = createService();
   });
@@ -100,6 +102,7 @@ describe('IdpSyncService — Milestone 1', () => {
       termRepo as any,
       processedEventRepo as any,
       client,
+      gateway as any,
     );
   }
 
@@ -530,5 +533,56 @@ describe('IdpSyncService — Milestone 1', () => {
     expect(status.inboundReady).toBe(true);
     expect(status.outboundReady).toBe(true);
     expect(status.status).toBe('ok');
+  });
+
+  it('broadcasts faculty:changed after a pull that changes the roster', async () => {
+    client.listFaculty.mockResolvedValue([rosterRecord()]);
+
+    await service.syncFaculty({ includeQualifications: false });
+
+    expect(gateway.broadcast).toHaveBeenCalledWith(
+      'faculty:changed',
+      expect.objectContaining({ source: 'pull', created: 1 }),
+    );
+  });
+
+  it('does not broadcast when a pull changes nothing', async () => {
+    client.listFaculty.mockResolvedValue([]);
+
+    await service.syncFaculty({ includeQualifications: false });
+
+    expect(gateway.broadcast).not.toHaveBeenCalled();
+  });
+
+  it('broadcasts a change received through the Pattern C inbox', async () => {
+    const summary = await service.applyFacultySnapshot([rosterRecord()]);
+
+    expect(summary.created).toBe(1);
+    expect(gateway.broadcast).toHaveBeenCalledWith(
+      'faculty:changed',
+      expect.objectContaining({ source: 'inbox', created: 1 }),
+    );
+  });
+
+  it('skips the background pull when IDP is disabled', async () => {
+    client.enabled = false;
+
+    await service.syncFacultyInBackground();
+
+    expect(client.listFaculty).not.toHaveBeenCalled();
+    expect(gateway.broadcast).not.toHaveBeenCalled();
+  });
+
+  it('runs the background pull without the per-faculty qualification calls', async () => {
+    client.listFaculty.mockResolvedValue([rosterRecord()]);
+
+    await service.syncFacultyInBackground();
+
+    expect(client.listFaculty).toHaveBeenCalledTimes(1);
+    expect(client.listQualifications).not.toHaveBeenCalled();
+    expect(gateway.broadcast).toHaveBeenCalledWith(
+      'faculty:changed',
+      expect.objectContaining({ source: 'pull', created: 1 }),
+    );
   });
 });

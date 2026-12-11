@@ -786,9 +786,10 @@ Key constraints and behavior:
   `ON DELETE SET NULL`; the event record survives faculty deletion.
 - `processed_at` has a supporting index for the 30-day nightly retention sweep.
 - `idp_outbox` uses a unique `(kind, idempotency_key)` pair. Schedule items
-  (`kind='schedule.published'`) are append-only and frozen at first insert;
-  faculty-request items (`kind='faculty_request.status'`) are refreshed in
-  place; change-request acks (`kind='change_request.ack'`) are written once.
+  (`kind='schedule.published'`) are keyed by `coe_nnect_version_id` and
+  refreshed in place on each approved publication; faculty-request items
+  (`kind='faculty_request.status'`) are refreshed in place; change-request
+  acks (`kind='change_request.ack'`) are written once.
 - `(kind, created_at)` has a supporting index for the inclusive `since` poll.
 - `idp_change_request.idp_request_id` is the contract idempotency key and the
   primary key. `body_hash` distinguishes a retry from a conflicting reuse of
