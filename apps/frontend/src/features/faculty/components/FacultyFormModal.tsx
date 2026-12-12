@@ -8,11 +8,13 @@ import {
   updateFaculty,
   type FacultyRecord,
   type CreateFacultyInput,
+  type UpdateFacultyInput,
 } from '../../../api/faculty.api';
 import {
   EMPTY_FORM, STEP_DEFS, StepIndicator, computeRequiredHours,
   type FormState, type FieldErrors,
 } from './FacultyFormFields';
+import { buildFacultyAssignmentFields } from '../utils/faculty-form-payload';
 import {
   IdentityStep, EmploymentStep, AssignmentStep, ReviewStep,
   LivePreview, type DesignationItem,
@@ -175,7 +177,7 @@ export default function FacultyFormModal({
 
   // ── Optimistic UPDATE ──
   const updateMutation = useMutation({
-    mutationFn: ({ id, input }: { id: string; input: Partial<CreateFacultyInput> }) =>
+    mutationFn: ({ id, input }: { id: string; input: UpdateFacultyInput }) =>
       updateFaculty(id, input),
     onMutate: async ({ id, input }) => {
       await qc.cancelQueries({ queryKey: FACULTY_LIST_KEY });
@@ -218,7 +220,7 @@ export default function FacultyFormModal({
       return;
     }
 
-    const payload: CreateFacultyInput = {
+    const base = {
       firstName: form.firstName.trim(),
       lastName: form.lastName.trim(),
       email: form.email.trim() || undefined,
@@ -226,16 +228,24 @@ export default function FacultyFormModal({
       wmsuId: form.wmsuId.trim() || undefined,
       employeeId: form.employeeId.trim() || undefined,
       deptId: form.deptId || undefined,
-      designationId: form.designationId || undefined,
       classification: form.classification,
-      requiredHours: form.requiredHours ? Number(form.requiredHours) : undefined,
     };
 
     // ✨ Fire-and-close: no spinner, no waiting.
     if (mode === 'create') {
+      const assignment = buildFacultyAssignmentFields(form, 'create');
+      const payload: CreateFacultyInput = {
+        ...base,
+        designationId: assignment.designationId ?? undefined,
+        requiredHours: assignment.requiredHours ?? undefined,
+      };
       createMutation.mutate(payload);
       onSuccess(`Faculty "${payload.lastName}, ${payload.firstName}" created.`);
     } else if (mode === 'edit' && faculty) {
+      const payload: UpdateFacultyInput = {
+        ...base,
+        ...buildFacultyAssignmentFields(form, 'edit'),
+      };
       updateMutation.mutate({ id: faculty.facultyId, input: payload });
       onSuccess(`Faculty "${payload.lastName}, ${payload.firstName}" updated.`);
     }
