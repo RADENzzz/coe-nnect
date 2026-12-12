@@ -131,6 +131,7 @@ import {
   visibleUnresolvedElectives,
 } from './timetable-scope';
 import { DAY_MAP } from './utils/time.util';
+import { sectionsForDepartment } from './utils/section-filter';
 import {
   summarizeTimetableWorkload,
   type TimetableWorkloadSummary,
@@ -1851,18 +1852,10 @@ export default function TimetablePage({ readOnly = false }: Props) {
     [departments],
   );
 
-  const sectionsForDept = useMemo(() => {
-    if (!viewDeptId) return sections.filter((s) => s.isActive);
-    return sections.filter((s) => {
-      if (!s.isActive) return false;
-      const sDept =
-        (s as any).program?.deptId ??
-        (s as any).deptId ??
-        (s as any).program?.dept_id;
-      if (sDept == null) return false;
-      return String(sDept) === viewDeptId;
-    });
-  }, [sections, viewDeptId]);
+  const sectionsForDept = useMemo(
+    () => sectionsForDepartment(sections, programs, viewDeptId),
+    [sections, programs, viewDeptId],
+  );
 
   const sectionOptions = useMemo(
     () =>
