@@ -64,6 +64,7 @@ describe('IDP subject catalog', () => {
       {} as never,
       {} as never,
       catalog as never,
+      {} as never,
     );
 
     await expect(controller.subjects()).resolves.toEqual({ data: entries });
