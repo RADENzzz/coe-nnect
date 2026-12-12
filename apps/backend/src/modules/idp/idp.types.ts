@@ -99,6 +99,8 @@ export interface IdpFacultySyncSummary {
   unchanged: number;
   skipped: number;
   failed: number;
+  deleted: number;
+  deactivated: number;
   qualificationsAdded: number;
   unavailabilitySynced: number;
   errors: IdpSyncError[];

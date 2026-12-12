@@ -313,7 +313,8 @@ export class IdpSyncController {
   @Roles('college_dean', 'college_secretary', 'department_head')
   @Auditable({ action: 'idp.faculty.sync', source: 'IDP' })
   @ApiOperation({
-    summary: 'Refresh faculty, qualifications, and unavailability from IDP',
+    summary:
+      'Refresh faculty, qualifications, and unavailability from IDP and remove faculty deleted at IDP',
   })
   async syncFaculty(@Body() dto: SyncFacultyDto, @Req() req: any) {
     const departmentCode = await this.sync.resolveDepartmentScope(
@@ -329,6 +330,9 @@ export class IdpSyncController {
       termCode: dto.termCode,
       includeQualifications: dto.includeQualifications,
       includeUnavailability,
+      // A manual refresh is a full snapshot, so faculty deleted at IDP can be
+      // removed locally instead of lingering until the next roster event.
+      reconcile: true,
     });
 
     return { data };

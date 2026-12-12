@@ -100,6 +100,7 @@ flowchart LR
 3. Confirmation that these paths exist (or the agreed alternatives):
    - `GET /faculty?department_code=&updated_since=`
    - A faculty record may include `qualifications[]`; when it does, CoE-NNECT applies it directly, including in the background poll, and skips the per-faculty qualification call. The manual refresh keeps that call as a fallback when the array is absent.
+   - Omitting `updated_since` must return the complete roster. CoE-NNECT uses that for the manual refresh and the hourly reconciliation that removes faculty deleted at the IDP.
    - `GET /faculty/{key}/qualifications`
    - `GET /faculty/{key}/unavailability?term_code=`
    - `POST /schedules/published`
@@ -208,7 +209,7 @@ A bare array is also accepted. Per-record failures do not abort the snapshot:
 }
 ```
 
-Each record follows the same matching, ownership, and sync-state rules as the Pattern A roster pull. Per-record failures are counted in `failed` or `skipped` and appended to `errors[]`. A row with a pending local edit returns `409 local_edit_pending` in that record's error entry.
+Each record follows the same matching, ownership, and sync-state rules as the Pattern A roster pull. Per-record failures are counted in `failed` or `skipped` and appended to `errors[]`. A row with a pending local edit returns `409 local_edit_pending` in that record's error entry. This snapshot is additive: omitting a faculty member does not delete the local row. Deletion happens only through the Pattern A full-roster reconciliation.
 
 ### 4.2 Poll published schedules
 
@@ -481,12 +482,14 @@ CoE-NNECT calls these with `Authorization: Bearer <IDP_API_KEY>` and an `X-Reque
 
 | Method | Path                                    | Purpose              |
 | ------ | --------------------------------------- | -------------------- |
-| `GET`  | `/faculty?department_code=&updated_since=` | Roster pull          |
+| `GET`  | `/faculty?department_code=&updated_since=` | Roster pull; omit `updated_since` for the full roster |
 | `GET`  | `/faculty/{key}/qualifications`          | Qualification pull fallback when the roster omits qualifications |
 | `GET`  | `/faculty/{key}/unavailability?term_code=` | Unavailability pull  |
 | `POST` | `/schedules/published`                   | Published-schedule push |
 | `POST` | `/faculty-requests`                      | Faculty-request status |
 | `POST` | `/change-requests/{id}/ack`              | Change-request ack   |
+
+A manual refresh and the hourly background reconciliation request the full roster and remove IDP-linked faculty who no longer appear. Only rows that were previously synced from IDP are candidates; local-only faculty and linked login accounts are left alone. If schedule or request history makes a hard delete impossible, the row is deactivated instead so it leaves the active faculty list without breaking existing references.
 
 CoE-NNECT treats `409` on a push as "already accepted" and does not retry. `429` and `5xx` are retried with bounded backoff; other `4xx` are reported and left in the outbox.
 

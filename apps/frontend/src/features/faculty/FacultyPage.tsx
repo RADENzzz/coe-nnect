@@ -425,6 +425,8 @@ export default function FacultyPage() {
       ];
       if (summary.skipped) parts.push(`${summary.skipped} skipped`);
       if (summary.failed) parts.push(`${summary.failed} failed`);
+      if (summary.deleted) parts.push(`${summary.deleted} deleted`);
+      if (summary.deactivated) parts.push(`${summary.deactivated} deactivated`);
       if (summary.qualificationsAdded) {
         parts.push(`${summary.qualificationsAdded} qualification(s) added`);
       }

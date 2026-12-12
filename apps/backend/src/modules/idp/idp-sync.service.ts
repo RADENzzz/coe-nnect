@@ -43,6 +43,7 @@ const DAYS = new Set([
 ]);
 
 const EVENT_KEY_TTL_MS = 30 * 24 * 60 * 60 * 1000; // contract 7.4: 30 days
+const FACULTY_RECONCILE_INTERVAL_MS = 60 * 60 * 1000;
 
 type RosterCounters = {
   created: number;
@@ -70,6 +71,7 @@ type AppliedFaculty = {
 export class IdpSyncService {
   private readonly logger = new Logger(IdpSyncService.name);
   private facultySyncInFlight = false;
+  private lastFacultyReconcileAt: Date | null = null;
 
   constructor(
     @InjectRepository(Faculty)
@@ -188,6 +190,13 @@ export class IdpSyncService {
     includeQualificationFallback?: boolean;
     includeUnavailability?: boolean;
     updatedSince?: string;
+    /**
+     * Pull the complete roster instead of the incremental window, then delete
+     * IDP-linked faculty who are absent from it. A department-scoped reconcile
+     * still checks the full roster for presence, but only removes rows in that
+     * department, so a faculty transfer does not delete the old row.
+     */
+    reconcile?: boolean;
   }): Promise<IdpFacultySyncSummary> {
     this.assertEnabled();
 
@@ -199,6 +208,8 @@ export class IdpSyncService {
       unchanged: 0,
       skipped: 0,
       failed: 0,
+      deleted: 0,
+      deactivated: 0,
       qualificationsAdded: 0,
       unavailabilitySynced: 0,
       errors: [],
@@ -218,15 +229,27 @@ export class IdpSyncService {
       ? await this.resolveTermId(options.termCode)
       : null;
 
-    const updatedSince =
-      options.updatedSince ?? (await this.latestSyncedAtIso());
-
     let records: IdpFacultyRecord[];
+    let fullRoster: IdpFacultyRecord[] | null = null;
     try {
-      records = await this.client.listFaculty({
-        departmentCode: requestedCode,
-        updatedSince,
-      });
+      if (options.reconcile) {
+        // Presence has to be checked against the whole roster, never the
+        // department filter or the incremental cursor.
+        fullRoster = await this.client.listFaculty({});
+        records = requestedCode
+          ? fullRoster.filter(
+              (record) =>
+                normalizeKey(record?.department_code) === requestedCode,
+            )
+          : fullRoster;
+      } else {
+        const updatedSince =
+          options.updatedSince ?? (await this.latestSyncedAtIso());
+        records = await this.client.listFaculty({
+          departmentCode: requestedCode,
+          updatedSince,
+        });
+      }
     } catch (err) {
       throw this.toUpstreamException(err);
     }
@@ -234,6 +257,15 @@ export class IdpSyncService {
     summary.fetched = records.length;
 
     const eligible = await this.applyRoster(records, departmentMap, summary);
+
+    if (fullRoster) {
+      await this.reconcileMissingFaculty(
+        fullRoster,
+        requestedCode,
+        departmentMap,
+        summary,
+      );
+    }
 
     // Qualifications (contract 5.2) are embedded in the roster when IDP
     // provides them; otherwise they are a per-faculty IDP call. Sync them for
@@ -288,6 +320,7 @@ export class IdpSyncService {
     this.logger.log(
       `IDP faculty sync: fetched=${summary.fetched} created=${summary.created} ` +
         `updated=${summary.updated} unchanged=${summary.unchanged} ` +
+        `deleted=${summary.deleted} deactivated=${summary.deactivated} ` +
         `skipped=${summary.skipped} failed=${summary.failed}`,
     );
 
@@ -298,10 +331,11 @@ export class IdpSyncService {
   /**
    * Keep the local roster close to IDP without a user pressing Refresh.
    *
-   * The pull is incremental (the client sends `updated_since`) and applies
-   * embedded qualifications from the roster response. The per-faculty
-   * qualification endpoint is not called, so the cron cannot turn into an API
-   * fan-out every minute; term unavailability also stays manual. Inbound IDP
+   * Most runs are incremental (the client sends `updated_since`) and apply
+   * embedded qualifications from the roster response. Once an hour, the same
+   * job pulls the complete roster and reconciles faculty deleted at IDP. The
+   * per-faculty qualification endpoint is never called, so the cron stays
+   * within one roster request; term unavailability remains manual. Inbound IDP
    * snapshots and webhooks still apply immediately and notify separately.
    */
   @Cron(CronExpression.EVERY_MINUTE)
@@ -311,10 +345,20 @@ export class IdpSyncService {
 
     this.facultySyncInFlight = true;
     try {
+      const reconcile =
+        this.lastFacultyReconcileAt === null ||
+        Date.now() - this.lastFacultyReconcileAt.getTime() >=
+          FACULTY_RECONCILE_INTERVAL_MS;
+
       await this.syncFaculty({
         includeQualifications: true,
         includeQualificationFallback: false,
+        reconcile,
       });
+
+      if (reconcile) {
+        this.lastFacultyReconcileAt = new Date();
+      }
     } catch (err) {
       this.logger.warn(
         `Background IDP faculty sync failed: ${(err as Error).message}`,
@@ -403,6 +447,99 @@ export class IdpSyncService {
     }
 
     return eligible;
+  }
+
+  /**
+   * Remove local faculty that no longer exist on the IDP side.
+   *
+   * Only rows that already came from IDP (`last_synced_at` is set) are
+   * candidates. Local-only faculty are never touched. A department-scoped
+   * refresh checks the full roster for presence and removes only rows in that
+   * department, so a transfer keeps the existing local row until the next
+   * college-wide reconcile moves it.
+   *
+   * A hard delete can be blocked by schedule or request references. Those rows
+   * are deactivated instead of leaving the sync broken; they disappear from
+   * the active faculty list while keeping the historical references intact.
+   */
+  private async reconcileMissingFaculty(
+    fullRoster: IdpFacultyRecord[],
+    requestedCode: string | undefined,
+    departmentMap: Map<string, string>,
+    summary: IdpFacultySyncSummary,
+  ): Promise<void> {
+    if (fullRoster.length === 0) {
+      this.logger.warn(
+        'IDP returned an empty full roster; skipped missing-faculty cleanup.',
+      );
+      return;
+    }
+
+    const present = new Set<string>();
+    for (const record of fullRoster) {
+      const wmsuId = normalizeKey(record?.wmsu_id);
+      const employeeId = normalizeKey(record?.employee_id);
+      if (wmsuId) present.add(`wmsu:${wmsuId}`);
+      if (employeeId) present.add(`employee:${employeeId}`);
+    }
+
+    const scopedDeptId = requestedCode
+      ? departmentMap.get(requestedCode)
+      : undefined;
+    const localRows = scopedDeptId
+      ? await this.facultyRepo.find({ where: { deptId: scopedDeptId } })
+      : await this.facultyRepo.find();
+
+    const missing = localRows.filter((faculty) => {
+      if (faculty.lastSyncedAt === null) return false;
+      const wmsuId = normalizeKey(faculty.wmsuId);
+      const employeeId = normalizeKey(faculty.employeeId);
+      if (!wmsuId && !employeeId) return false;
+      return !(
+        (wmsuId && present.has(`wmsu:${wmsuId}`)) ||
+        (employeeId && present.has(`employee:${employeeId}`))
+      );
+    });
+
+    for (const faculty of missing) {
+      const errorKey = {
+        wmsu_id: faculty.wmsuId,
+        employee_id: faculty.employeeId,
+      };
+      try {
+        const result = await this.facultyRepo.delete({
+          facultyId: faculty.facultyId,
+        });
+        const affected = result.affected ?? 0;
+        summary.deleted += affected;
+        if (affected > 0) {
+          this.logger.log(
+            `Deleted faculty ${faculty.lastName}, ${faculty.firstName} because it is absent from the IDP roster.`,
+          );
+        }
+      } catch (err) {
+        // Already deactivated on an earlier reconciliation: leave it alone.
+        if (!faculty.isActive) continue;
+        try {
+          faculty.isActive = false;
+          await this.facultyRepo.save(faculty);
+          summary.deactivated += 1;
+          this.logger.warn(
+            `Deactivated faculty ${faculty.lastName}, ${faculty.firstName}; ` +
+              `hard delete was blocked: ${(err as Error).message}`,
+          );
+        } catch (fallbackErr) {
+          summary.failed += 1;
+          summary.errors.push({
+            code: 'reconcile_delete_failed',
+            message:
+              `Could not delete or deactivate ${faculty.lastName}, ` +
+              `${faculty.firstName}: ${(fallbackErr as Error).message}`,
+            ...errorKey,
+          });
+        }
+      }
+    }
   }
 
   private async applyFacultyRecord(
@@ -765,16 +902,25 @@ export class IdpSyncService {
     summary: {
       created?: number;
       updated?: number;
+      deleted?: number;
+      deactivated?: number;
       qualificationsAdded?: number;
       unavailabilitySynced?: number;
     },
   ): void {
     const created = summary.created ?? 0;
     const updated = summary.updated ?? 0;
+    const deleted = summary.deleted ?? 0;
+    const deactivated = summary.deactivated ?? 0;
     const qualificationsAdded = summary.qualificationsAdded ?? 0;
     const unavailabilitySynced = summary.unavailabilitySynced ?? 0;
     if (
-      created + updated + qualificationsAdded + unavailabilitySynced ===
+      created +
+        updated +
+        deleted +
+        deactivated +
+        qualificationsAdded +
+        unavailabilitySynced ===
       0
     ) {
       return;
@@ -785,6 +931,8 @@ export class IdpSyncService {
         source,
         created,
         updated,
+        deleted,
+        deactivated,
         qualificationsAdded,
         unavailabilitySynced,
         at: new Date().toISOString(),

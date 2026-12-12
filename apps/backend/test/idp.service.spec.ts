@@ -613,4 +613,157 @@ describe('IdpSyncService — Milestone 1', () => {
       }),
     );
   });
+
+  it('deletes a synced faculty who is absent from a full roster reconcile', async () => {
+    facultyRepo.rows.push(
+      baseFaculty({
+        facultyId: '2',
+        wmsuId: 'GONE-001',
+        firstName: 'Removed',
+        lastName: 'Faculty',
+      }),
+    );
+    client.listFaculty.mockResolvedValue([rosterRecord()]);
+
+    const summary = await service.syncFaculty({
+      includeQualifications: false,
+      reconcile: true,
+    });
+
+    expect(summary.deleted).toBe(1);
+    expect(summary.deactivated).toBe(0);
+    expect(facultyRepo.rows.map((row) => row.wmsuId)).toEqual(['2019-00123']);
+    expect(client.listFaculty).toHaveBeenCalledWith({});
+    expect(gateway.broadcast).toHaveBeenCalledWith(
+      'faculty:changed',
+      expect.objectContaining({ source: 'pull', deleted: 1 }),
+    );
+  });
+
+  it('keeps local-only faculty during reconciliation', async () => {
+    facultyRepo.rows.push(
+      baseFaculty({
+        facultyId: '2',
+        wmsuId: 'LOCAL-ONLY',
+        syncStatus: 'pending',
+        lastSyncedAt: null,
+      }),
+    );
+    client.listFaculty.mockResolvedValue([rosterRecord()]);
+
+    const summary = await service.syncFaculty({
+      includeQualifications: false,
+      reconcile: true,
+    });
+
+    expect(summary.deleted).toBe(0);
+    expect(
+      facultyRepo.rows.some((row) => row.wmsuId === 'LOCAL-ONLY'),
+    ).toBe(true);
+  });
+
+  it('does not delete anything when the full roster is empty', async () => {
+    facultyRepo.rows.push(baseFaculty());
+    client.listFaculty.mockResolvedValue([]);
+
+    const summary = await service.syncFaculty({
+      includeQualifications: false,
+      reconcile: true,
+    });
+
+    expect(summary.deleted).toBe(0);
+    expect(facultyRepo.rows).toHaveLength(1);
+  });
+
+  it('deactivates instead of failing when a hard delete is blocked', async () => {
+    facultyRepo.rows.push(
+      baseFaculty({
+        facultyId: '2',
+        wmsuId: 'SCHEDULED-001',
+      }),
+    );
+    client.listFaculty.mockResolvedValue([rosterRecord()]);
+    facultyRepo.delete.mockRejectedValueOnce(
+      new Error('schedule reference prevents deletion'),
+    );
+
+    const summary = await service.syncFaculty({
+      includeQualifications: false,
+      reconcile: true,
+    });
+
+    expect(summary.deleted).toBe(0);
+    expect(summary.deactivated).toBe(1);
+    expect(
+      facultyRepo.rows.find((row) => row.wmsuId === 'SCHEDULED-001')?.isActive,
+    ).toBe(false);
+  });
+
+  it('checks the full roster before removing department-scoped faculty', async () => {
+    departmentRepo.rows.push({ deptId: '2', deptCode: 'ECE' });
+    facultyRepo.rows.push(
+      baseFaculty({
+        facultyId: '2',
+        wmsuId: 'TRANSFERRED',
+        deptId: '1',
+      }),
+      baseFaculty({
+        facultyId: '3',
+        wmsuId: 'GONE-CPE',
+        deptId: '1',
+      }),
+      baseFaculty({
+        facultyId: '4',
+        wmsuId: 'OTHER-DEPT',
+        deptId: '2',
+      }),
+    );
+    client.listFaculty.mockResolvedValue([
+      rosterRecord(),
+      rosterRecord({
+        wmsu_id: 'TRANSFERRED',
+        first_name: 'Transferred',
+        last_name: 'Faculty',
+        department_code: 'ECE',
+      }),
+    ]);
+
+    const summary = await service.syncFaculty({
+      departmentCode: 'CPE',
+      includeQualifications: false,
+      reconcile: true,
+    });
+
+    expect(summary.deleted).toBe(1);
+    expect(
+      facultyRepo.rows.some((row) => row.wmsuId === 'GONE-CPE'),
+    ).toBe(false);
+    expect(
+      facultyRepo.rows.some((row) => row.wmsuId === 'TRANSFERRED'),
+    ).toBe(true);
+    expect(
+      facultyRepo.rows.some((row) => row.wmsuId === 'OTHER-DEPT'),
+    ).toBe(true);
+  });
+
+  it('runs the first background pull as a full reconciliation', async () => {
+    facultyRepo.rows.push(
+      baseFaculty({
+        facultyId: '2',
+        wmsuId: 'GONE-001',
+      }),
+    );
+    client.listFaculty.mockResolvedValue([rosterRecord()]);
+
+    await service.syncFacultyInBackground();
+
+    expect(client.listFaculty).toHaveBeenCalledWith({});
+    expect(
+      facultyRepo.rows.some((row) => row.wmsuId === 'GONE-001'),
+    ).toBe(false);
+    expect(gateway.broadcast).toHaveBeenCalledWith(
+      'faculty:changed',
+      expect.objectContaining({ source: 'pull', deleted: 1 }),
+    );
+  });
 });
