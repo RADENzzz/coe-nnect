@@ -88,12 +88,17 @@ export const idpErrors = {
   facultyKeyConflict: (
     wmsuId: string | null,
     employeeId: string | null,
+    email?: string | null,
   ) =>
     new IdpError(
       422,
       'faculty_key_conflict',
-      'wmsu_id and employee_id resolve to different CoE-NNECT faculty records.',
-      { wmsu_id: wmsuId, employee_id: employeeId },
+      'wmsu_id, employee_id, and email do not resolve to a single CoE-NNECT faculty record.',
+      {
+        wmsu_id: wmsuId,
+        employee_id: employeeId,
+        ...(email ? { email } : {}),
+      },
     ),
   localEditPending: (facultyId: string) =>
     new IdpError(

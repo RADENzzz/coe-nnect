@@ -491,6 +491,8 @@ CoE-NNECT calls these with `Authorization: Bearer <IDP_API_KEY>` and an `X-Reque
 
 A manual refresh and the hourly background reconciliation request the full roster and remove IDP-linked faculty who no longer appear. Only rows that were previously synced from IDP are candidates; local-only faculty and linked login accounts are left alone. If schedule or request history makes a hard delete impossible, the row is deactivated instead so it leaves the active faculty list without breaking existing references.
 
+If IDP reissues a faculty's `wmsu_id` or `employee_id`, CoE-NNECT adopts the existing local record by its unique email instead of creating a duplicate. If the record's IDs and email resolve to different local rows, the record is rejected with `422 faculty_key_conflict` and left unchanged.
+
 CoE-NNECT treats `409` on a push as "already accepted" and does not retry. `429` and `5xx` are retried with bounded backoff; other `4xx` are reported and left in the outbox.
 
 The IDP receiving side should return the contract error envelope on failure:
@@ -523,7 +525,7 @@ The IDP receiving side should return the contract error envelope on failure:
 | 422  | `unknown_term`      | Term code does not resolve                               |
 | 422  | `unknown_faculty`   | Faculty key does not resolve                             |
 | 422  | `unknown_designation` | Designation id does not resolve                        |
-| 422  | `faculty_key_conflict` | `wmsu_id` and `employee_id` point to different rows     |
+| 422  | `faculty_key_conflict` | `wmsu_id`, `employee_id`, or email point to different rows |
 | 500  | `internal_error`    | Unexpected server failure                                |
 
 Bulk faculty pushes do not abort on a bad record; the record is counted in `skipped` or `failed` and its error is added to `errors[]`.

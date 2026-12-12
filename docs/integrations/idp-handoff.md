@@ -460,7 +460,7 @@ The IDP receiving side should return the contract error envelope on failure:
 | 422  | `unknown_term`      | Term code does not resolve                               |
 | 422  | `unknown_faculty`   | Faculty key does not resolve                             |
 | 422  | `unknown_designation` | Designation id does not resolve                        |
-| 422  | `faculty_key_conflict` | `wmsu_id` and `employee_id` point to different rows     |
+| 422  | `faculty_key_conflict` | `wmsu_id`, `employee_id`, or email point to different rows |
 | 500  | `internal_error`    | Unexpected server failure                                |
 
 Bulk faculty pushes do not abort on a bad record; the record is counted in `skipped` or `failed` and its error is added to `errors[]`.

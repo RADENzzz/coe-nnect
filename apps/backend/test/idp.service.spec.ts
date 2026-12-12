@@ -39,7 +39,7 @@ function rosterRecord(overrides: Record<string, any> = {}) {
   };
 }
 
-describe('IdpSyncService — Milestone 1', () => {
+describe('IdpSyncService â€” Milestone 1', () => {
   let service: IdpSyncService;
   let facultyRepo: ReturnType<typeof createFakeRepository>;
   let qualRepo: ReturnType<typeof createFakeRepository>;
@@ -187,6 +187,65 @@ describe('IdpSyncService — Milestone 1', () => {
     expect(summary.failed).toBe(1);
     expect(summary.errors[0].code).toBe('unknown_department');
     expect(facultyRepo.rows).toHaveLength(0);
+  });
+
+  it('adopts an existing faculty when IDP reissues the wmsu_id but keeps the email', async () => {
+    facultyRepo.rows.push(
+      baseFaculty({
+        wmsuId: 'CPE-003',
+        employeeId: 'CPE-003',
+        firstName: 'Lemuel S.',
+        lastName: 'Bigay',
+        isActive: false,
+      }),
+    );
+
+    client.listFaculty.mockResolvedValue([
+      rosterRecord({
+        wmsu_id: '202300001',
+        employee_id: '202300001',
+        first_name: 'Lemuel',
+        last_name: 'Bigay',
+      }),
+    ]);
+
+    const summary = await service.syncFaculty({ includeQualifications: false });
+
+    expect(summary.created).toBe(0);
+    expect(summary.updated).toBe(1);
+    expect(facultyRepo.rows).toHaveLength(1);
+    expect(facultyRepo.rows[0]).toMatchObject({
+      wmsuId: '202300001',
+      employeeId: '202300001',
+      firstName: 'Lemuel',
+      isActive: true,
+    });
+  });
+
+  it('rejects a record whose ID and email resolve to different faculty', async () => {
+    facultyRepo.rows.push(
+      baseFaculty(),
+      baseFaculty({
+        facultyId: '2',
+        wmsuId: 'CPE-999',
+        employeeId: null,
+        firstName: 'Other',
+        lastName: 'Faculty',
+        email: 'other@wmsu.edu.ph',
+      }),
+    );
+
+    client.listFaculty.mockResolvedValue([
+      rosterRecord({ email: 'other@wmsu.edu.ph' }),
+    ]);
+
+    const summary = await service.syncFaculty({ includeQualifications: false });
+
+    expect(summary.failed).toBe(1);
+    expect(summary.errors[0].code).toBe('faculty_key_conflict');
+    expect(facultyRepo.rows).toHaveLength(2);
+    expect(facultyRepo.rows[0].email).toBe('juan@wmsu.edu.ph');
+    expect(facultyRepo.rows[1].email).toBe('other@wmsu.edu.ph');
   });
 
   it('skips a row with a pending local edit (409 local_edit_pending)', async () => {
@@ -619,6 +678,7 @@ describe('IdpSyncService — Milestone 1', () => {
       baseFaculty({
         facultyId: '2',
         wmsuId: 'GONE-001',
+        email: 'gone-001@wmsu.edu.ph',
         firstName: 'Removed',
         lastName: 'Faculty',
       }),
@@ -645,6 +705,7 @@ describe('IdpSyncService — Milestone 1', () => {
       baseFaculty({
         facultyId: '2',
         wmsuId: 'LOCAL-ONLY',
+        email: 'local-only@wmsu.edu.ph',
         syncStatus: 'pending',
         lastSyncedAt: null,
       }),
@@ -680,6 +741,7 @@ describe('IdpSyncService — Milestone 1', () => {
       baseFaculty({
         facultyId: '2',
         wmsuId: 'SCHEDULED-001',
+        email: 'scheduled-001@wmsu.edu.ph',
       }),
     );
     client.listFaculty.mockResolvedValue([rosterRecord()]);
@@ -705,16 +767,19 @@ describe('IdpSyncService — Milestone 1', () => {
       baseFaculty({
         facultyId: '2',
         wmsuId: 'TRANSFERRED',
+        email: 'transferred@wmsu.edu.ph',
         deptId: '1',
       }),
       baseFaculty({
         facultyId: '3',
         wmsuId: 'GONE-CPE',
+        email: 'gone-cpe@wmsu.edu.ph',
         deptId: '1',
       }),
       baseFaculty({
         facultyId: '4',
         wmsuId: 'OTHER-DEPT',
+        email: 'other-dept@wmsu.edu.ph',
         deptId: '2',
       }),
     );
@@ -722,6 +787,7 @@ describe('IdpSyncService — Milestone 1', () => {
       rosterRecord(),
       rosterRecord({
         wmsu_id: 'TRANSFERRED',
+        email: 'transferred@wmsu.edu.ph',
         first_name: 'Transferred',
         last_name: 'Faculty',
         department_code: 'ECE',
@@ -751,6 +817,7 @@ describe('IdpSyncService — Milestone 1', () => {
       baseFaculty({
         facultyId: '2',
         wmsuId: 'GONE-001',
+        email: 'gone-001@wmsu.edu.ph',
       }),
     );
     client.listFaculty.mockResolvedValue([rosterRecord()]);
