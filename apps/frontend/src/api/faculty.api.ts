@@ -36,6 +36,13 @@ export interface CreateFacultyInput {
   requiredHours?: number;
 }
 
+/** Updates may clear optional fields by sending null. */
+export interface UpdateFacultyInput
+  extends Omit<Partial<CreateFacultyInput>, 'designationId' | 'requiredHours'> {
+  designationId?: string | null;
+  requiredHours?: number | null;
+}
+
 // ────────────────────────────────────────────────────────────
 // FR 3.1.3 — Status summary (bulk, for the Faculty page chips)
 // ────────────────────────────────────────────────────────────
@@ -75,7 +82,7 @@ export async function createFaculty(
 
 export async function updateFaculty(
   id: string,
-  input: Partial<CreateFacultyInput>,
+  input: UpdateFacultyInput,
 ): Promise<FacultyRecord> {
   const { data } = await api.patch(`/v1/faculty/${id}`, input);
   return data.data;
