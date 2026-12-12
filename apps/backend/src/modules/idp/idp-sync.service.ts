@@ -576,20 +576,33 @@ export class IdpSyncService {
     const deptId = departmentMap.get(departmentCode);
     if (!deptId) throw idpErrors.unknownDepartment(departmentCode);
 
-    const [byWmsu, byEmployee] = await Promise.all([
+    const email = normalizeKey(record.email);
+
+    const [byWmsu, byEmployee, byEmail] = await Promise.all([
       wmsuId
         ? this.facultyRepo.findOne({ where: { wmsuId } })
         : Promise.resolve(null),
       employeeId
         ? this.facultyRepo.findOne({ where: { employeeId } })
         : Promise.resolve(null),
+      email
+        ? this.facultyRepo.findOne({ where: { email } })
+        : Promise.resolve(null),
     ]);
 
     if (byWmsu && byEmployee && byWmsu.facultyId !== byEmployee.facultyId) {
-      throw idpErrors.facultyKeyConflict(wmsuId, employeeId);
+      throw idpErrors.facultyKeyConflict(wmsuId, employeeId, email);
     }
 
-    const existing = byWmsu ?? byEmployee;
+    const keyMatch = byWmsu ?? byEmployee;
+    if (keyMatch && byEmail && byEmail.facultyId !== keyMatch.facultyId) {
+      throw idpErrors.facultyKeyConflict(wmsuId, employeeId, email);
+    }
+
+    // IDP sometimes reissues a faculty's wmsu_id/employee_id. Email is unique
+    // locally, so it is the safe fallback that keeps the existing row (and its
+    // schedules and qualifications) instead of failing on the unique email.
+    const existing = keyMatch ?? byEmail;
 
     if (!existing) {
       const entity = this.facultyRepo.create({
@@ -621,7 +634,6 @@ export class IdpSyncService {
     if (record.last_name.trim() !== existing.lastName) {
       patch.lastName = record.last_name.trim();
     }
-    const email = normalizeKey(record.email);
     if (email !== existing.email) patch.email = email;
     const contact = normalizeKey(record.contact);
     if (contact !== existing.contact) patch.contact = contact;

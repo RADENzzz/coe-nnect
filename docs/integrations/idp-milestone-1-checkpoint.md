@@ -170,8 +170,10 @@ Invoke-RestMethod -Method Post -Uri http://localhost:3000/api/idp/v1/webhooks/fa
   on sync.
 - `designation_id`, `classification`, `required_hours` stay CoE-NNECT-owned
   and are never overwritten by a roster pull or webhook.
-- Faculty are matched by `wmsu_id` first, then `employee_id`. If both keys
-  resolve to different rows the record fails with `422 faculty_key_conflict`.
+- Faculty are matched by `wmsu_id` first, then `employee_id`, then the unique
+  local email so an IDP identifier change adopts the existing row. If the keys
+  or email resolve to different rows the record fails with
+  `422 faculty_key_conflict`.
 - `faculty_qualification` rows from IDP get `source_system='IDP'`; local rows
   keep `source_system=NULL`. `(faculty_id, subject_id)` is unique, so existing
   local rows are kept and only tagged.
