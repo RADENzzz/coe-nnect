@@ -272,6 +272,7 @@ The `IdpModule` under `src/modules/idp` implements the CoE-NNECT ↔ IDP v2.0 co
 | `POST` | `/api/idp/v1/webhooks/faculty-changed` | HMAC-SHA256 | Faculty change event from IDP. |
 | `POST` | `/api/idp/v1/webhooks/change-request` | HMAC-SHA256 or integration key | Change request from IDP. |
 | `POST` | `/api/idp/v1/inbox/faculty` | Device bearer key | Faculty snapshot pushed by the IDP desktop. |
+| `GET` | `/api/idp/v1/departments` | Device bearer key | Department list for the IDP desktop. |
 | `GET` | `/api/idp/v1/outbox/schedules` | Device bearer key | Published schedules polled by the IDP desktop. |
 | `GET` | `/api/idp/v1/outbox/faculty-requests` | Device bearer key | Faculty-request statuses polled by the IDP desktop. |
 | `GET` | `/api/idp/v1/outbox/change-request-acks` | Device bearer key | Change-request acks polled by the IDP desktop. |

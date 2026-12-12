@@ -21,6 +21,7 @@ The IDP deployment is a **desktop application that can work offline**. The integ
 | Faculty inbox push (Pattern C)                   | IDP desktop → CoE-NNECT      | Implemented         |
 | Schedule outbox poll (Pattern C)                 | CoE-NNECT → IDP desktop      | Implemented         |
 | Active room catalog (Pattern C)                  | CoE-NNECT → IDP desktop      | Implemented         |
+| Department catalog (Pattern C)                  | CoE-NNECT → IDP desktop      | Implemented         |
 | Faculty-request status outbox                    | CoE-NNECT → IDP desktop      | Implemented         |
 | Change-request ack outbox                        | CoE-NNECT → IDP desktop      | Implemented         |
 | Durable webhook idempotency                      | Local                        | Implemented         |
@@ -51,6 +52,7 @@ flowchart LR
     Desktop -->|POST /api/idp/v1/inbox/faculty| API
     Desktop -->|GET /api/idp/v1/outbox/schedules| API
     Desktop -->|GET /api/idp/v1/rooms| API
+    Desktop -->|GET /api/idp/v1/departments| API
     Desktop -->|GET /api/idp/v1/outbox/faculty-requests| API
     Desktop -->|GET /api/idp/v1/outbox/change-request-acks| API
     API -->|idp_outbox / idp_processed_event| DB
@@ -69,6 +71,7 @@ flowchart LR
 | Faculty snapshot          | Pattern C | IDP desktop   | CoE-NNECT     |
 | Published schedules       | Pattern C | IDP desktop   | CoE-NNECT     |
 | Active room catalog       | Pattern C | IDP desktop   | CoE-NNECT     |
+| Department catalog        | Pattern C | IDP desktop   | CoE-NNECT     |
 | Faculty-request statuses  | Pattern C | IDP desktop   | CoE-NNECT     |
 | Change-request acks       | Pattern C | IDP desktop   | CoE-NNECT     |
 | Faculty-change events     | Signed webhook | IDP       | CoE-NNECT     |
@@ -265,6 +268,24 @@ Each published schedule entry includes `student_count`, the section's current to
   ]
 }
 ```
+
+`GET /api/idp/v1/departments` returns the department list, ordered by name. It requires the Pattern C device bearer key. By default it returns active departments only; add `?includeInactive=true` to include deactivated ones. Use `dept_code` as the `department_code` on faculty records:
+
+```json
+{
+  "data": [
+    {
+      "dept_id": "1",
+      "dept_code": "CPE",
+      "dept_name": "Computer Engineering",
+      "description": "Computer Engineering department",
+      "is_active": true
+    }
+  ]
+}
+```
+
+`dept_id` is CoE-NNECT's internal identifier. The desktop client should key its own department records by `dept_code` so a department rename does not break faculty pushes.
 
 `GET /api/idp/v1/schedules/classes?deptCode=CPE` returns finalized or published, unflagged class rows for the selected department. The response includes `subject_code`, `section_code`, `course_title`, and `class_code` (the CoE-NNECT schedule row ID). Department codes are case-insensitive.
 

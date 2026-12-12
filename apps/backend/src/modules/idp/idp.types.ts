@@ -40,6 +40,15 @@ export interface IdpSubjectCatalogEntry {
   is_active: boolean;
 }
 
+/** Department catalog entry returned to the IDP desktop client. */
+export interface IdpDepartmentCatalogEntry {
+  dept_id: string;
+  dept_code: string;
+  dept_name: string;
+  description: string | null;
+  is_active: boolean;
+}
+
 /** Contract 4.3 — Faculty Unavailability. */
 export interface IdpFacultyUnavailability {
   faculty_wmsu_id?: string | null;

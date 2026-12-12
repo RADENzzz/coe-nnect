@@ -29,6 +29,7 @@ import { PublishScheduleDto } from './dto/publish-schedule.dto';
 import { ReviewScheduleChangeDto } from './dto/review-schedule-change.dto';
 import { SyncFacultyDto } from './dto/sync-faculty.dto';
 import { IdpChangeRequestService } from './idp-change-request.service';
+import { IdpDepartmentCatalogService } from './idp-department-catalog.service';
 import { IdpScheduleChangeReviewService } from './idp-schedule-change-review.service';
 import { IdpDeviceGuard } from './idp-device.guard';
 import { IdpOutboxService } from './idp-outbox.service';
@@ -56,6 +57,7 @@ import type {
  *   GET  /api/idp/v1/schedules/classes?deptCode=
  *   GET  /api/idp/v1/rooms
  *   GET  /api/idp/v1/subjects
+ *   GET  /api/idp/v1/departments
  *
  * The inbox/outbox routes implement Pattern C: the IDP desktop app pushes
  * faculty snapshots and polls for published schedules whenever it is online.
@@ -72,6 +74,7 @@ export class IdpController {
     private readonly publisher: IdpSchedulePublisherService,
     private readonly roomService: RoomsService,
     private readonly subjectCatalog: IdpSubjectCatalogService,
+    private readonly departmentCatalog: IdpDepartmentCatalogService,
   ) {}
 
   @Get('health')
@@ -98,6 +101,26 @@ export class IdpController {
   })
   async subjects() {
     return { data: await this.subjectCatalog.listSubjects() };
+  }
+
+  @Get('departments')
+  @UseGuards(IdpDeviceGuard)
+  @ApiBearerAuth('idp-device-key')
+  @ApiQuery({
+    name: 'includeInactive',
+    required: false,
+    description:
+      'Set to true to include deactivated departments. Defaults to active only.',
+  })
+  @ApiOperation({
+    summary: 'List departments for the IDP desktop client',
+  })
+  async listDepartments(@Query('includeInactive') includeInactive?: string) {
+    return {
+      data: await this.departmentCatalog.listDepartments(
+        includeInactive === 'true',
+      ),
+    };
   }
 
   @Post('webhooks/faculty-changed')

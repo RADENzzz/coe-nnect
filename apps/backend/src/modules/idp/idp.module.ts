@@ -20,6 +20,7 @@ import { SystemConfigModule } from '../system-config/system-config.module';
 import { IdpChangeRequestService } from './idp-change-request.service';
 import { IdpClientService } from './idp-client.service';
 import { IdpController, IdpSyncController } from './idp.controller';
+import { IdpDepartmentCatalogService } from './idp-department-catalog.service';
 import { IdpDeviceGuard } from './idp-device.guard';
 import { IdpFacultyRequestPublisherService } from './idp-faculty-request-publisher.service';
 import { IdpOutboxService } from './idp-outbox.service';
@@ -40,7 +41,8 @@ import { IdpProcessedEvent } from './entities/idp-processed-event.entity';
  * `/api/idp/v1/outbox/schedules` for published schedules. It can also query
  * `/api/idp/v1/schedules/classes` for department-scoped class references,
  * `/api/idp/v1/rooms` for active rooms, and
- * `/api/idp/v1/subjects` for the full subject catalog.
+ * `/api/idp/v1/subjects` for the full subject catalog, and
+ * `/api/idp/v1/departments` for the department list.
  * Pattern C routes authenticate with `IDP_DEVICE_API_KEY`.
  *
  * Pattern A (fallback): outbound REST pulls to IDP for faculty,
@@ -81,6 +83,7 @@ import { IdpProcessedEvent } from './entities/idp-processed-event.entity';
     IdpOutboxService,
     IdpSchedulePublisherService,
     IdpSubjectCatalogService,
+    IdpDepartmentCatalogService,
     IdpFacultyRequestPublisherService,
     IdpChangeRequestService,
     IdpScheduleChangeReviewService,
