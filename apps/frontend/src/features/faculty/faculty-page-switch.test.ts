@@ -50,22 +50,16 @@ test('row actions become read-only when management is off', () => {
 });
 
 test('record viewers stay available when management is off', () => {
-  const childOpeners = slice(page, 'const openPrefs =', '// Columns');
+  const childOpeners = slice(page, 'const openQuals =', '// Columns');
   assert.equal(
     childOpeners.match(/if \(!canManage\) return/g)?.length ?? 0,
     0,
   );
+  assert.match(page, /<QualificationsModal[\s\S]*?readOnly=\{!canManage \|\| \(!!qualFaculty && isForeign\(qualFaculty\)\)\}/);
   assert.match(page, /<PreferencesModal[\s\S]*?readOnly=\{!canManage \|\| \(!!prefsFaculty && isForeign\(prefsFaculty\)\)\}/);
   assert.match(page, /<UnavailabilityModal[\s\S]*?readOnly=\{!canManage \|\| \(!!unavailFaculty && isForeign\(unavailFaculty\)\)\}/);
   const deleteProp = slice(page, 'onDelete={', 'togglePending=');
   assert.match(deleteProp, /canManage/);
-});
-
-test('the faculty page does not expose qualifications', () => {
-  assert.doesNotMatch(page, /qualification/i);
-  assert.doesNotMatch(page, /QualificationsModal/);
-  const records = slice(panel, 'function RecordsTab', '// ── Local helpers');
-  assert.doesNotMatch(records, /qualification/i);
 });
 
 test('detail panel exposes canManage to its footer and Records tab', () => {
